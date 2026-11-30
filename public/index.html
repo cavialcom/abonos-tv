@@ -745,8 +745,16 @@ async function activarPush(){
   try { est = await estadoPush(); } catch(e){ console.warn(e); }
   const quien = state.isAdmin ? 'los cambios de los vendedores' : 'los cambios que haga el admin en tus clientes';
   if(est === 'activo'){
-    box.innerHTML = `✅ Este celular recibe avisos de ${quien}, aunque la app esté cerrada. <a href="#" id="pushOff" style="color:#94a3b8">Desactivar</a>`;
+    // Se vuelve a registrar en el servidor cada vez, por si la vez anterior no quedó guardado
+    let error = null;
+    try { await guardarSuscripcion(); } catch(e){ console.error(e); error = e; }
+    box.innerHTML = (error
+      ? `⚠️ El celular tiene las notificaciones activadas, pero el servidor no pudo registrarlo (${(error.code||error.message||'error').toString().slice(0,60)}). Avisale a quien te armó la app.`
+      : `✅ Este celular recibe avisos de ${quien}, aunque la app esté cerrada.`)
+      + `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn full" id="pushTest">🔔 Enviar notificación de prueba</button></div>`
+      + `<div style="margin-top:6px"><a href="#" id="pushOff" style="color:#94a3b8">Desactivar en este celular</a></div>`;
     document.getElementById('pushOff').onclick = async (e)=>{ e.preventDefault(); await desuscribirPush(); activarPush(); };
+    document.getElementById('pushTest').onclick = probarPush;
   } else if(est === 'inactivo'){
     box.innerHTML = `<div style="margin-bottom:8px">Recibí un aviso en este celular cada vez que haya ${quien}.</div><button class="btn success full" id="pushOn">📲 Activar notificaciones en este celular</button>`;
     document.getElementById('pushOn').onclick = async ()=>{
@@ -772,12 +780,41 @@ async function suscribirPush(){
   const { publicKey } = await r.json();
   let sub = await reg.pushManager.getSubscription();
   if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(publicKey) });
+  await guardarSuscripcion(sub);
+}
+// Guarda (o actualiza) la suscripción de este celular en el servidor
+async function guardarSuscripcion(sub){
+  if(!sub){
+    const reg = await navigator.serviceWorker.getRegistration();
+    sub = reg && await reg.pushManager.getSubscription();
+    if(!sub) throw new Error('Este celular no tiene suscripción');
+  }
   const id = await idSuscripcion(sub);
   await fs.doc(`push/${buzonPropio()}/subs/${id}`).set({
     sub: JSON.parse(JSON.stringify(sub)),
     creado: firebase.firestore.FieldValue.serverTimestamp(),
     dispositivo: navigator.userAgent.slice(0, 200)
   });
+}
+// Manda una notificación de prueba a los celulares de uno mismo
+async function probarPush(){
+  const b = document.getElementById('pushTest');
+  if(b){ b.disabled = true; b.textContent = 'Enviando…'; }
+  try {
+    const para = buzonPropio();
+    const ref = await fs.collection(`buzon/${para}/items`).add({
+      tipo: 'prueba', texto: '🔔 Notificación de prueba: si la ves, ¡anda!', vendedor: para,
+      vendedorNombre: 'Prueba', autor: state.isAdmin ? 'admin' : 'vendedor', clienteId: null,
+      fecha: firebase.firestore.FieldValue.serverTimestamp(), fechaLocal: new Date().toISOString(), leido: false
+    });
+    const r = await enviarPush(para, ref.id);
+    if(!r) toast('No se pudo hablar con el servidor de notificaciones.', 'error');
+    else if(r.error) toast(`Error del servidor: ${r.error}`, 'error');
+    else if(r.enviados > 0) toast('Prueba enviada. Cerrá o minimizá la app: debería llegar en unos segundos.', 'success');
+    else if(!r.suscriptos) toast('El servidor no tiene ningún celular registrado para vos.', 'error');
+    else toast(`El servicio de notificaciones rechazó el envío${r.detalle ? ' ('+r.detalle+')' : ''}.`, 'error');
+  } catch(e){ console.error(e); toast(e.code === 'permission-denied' ? 'Sin permiso para crear el aviso de prueba.' : (e.message || 'Error'), 'error'); }
+  if(b){ b.disabled = false; b.textContent = '🔔 Enviar notificación de prueba'; }
 }
 async function desuscribirPush(){
   try {
@@ -793,10 +830,13 @@ async function desuscribirPush(){
 // Pide al servidor que mande el aviso recién creado a los celulares del destinatario
 async function enviarPush(para, id){
   try {
-    if(!auth.currentUser) return;
+    if(!auth.currentUser) return null;
     const token = await auth.currentUser.getIdToken();
-    await fetch(API_PUSH, { method:'POST', headers:{ 'content-type':'application/json', authorization:`Bearer ${token}` }, body: JSON.stringify({ para, id }) });
-  } catch(e){ console.warn('push', e); }
+    const r = await fetch(API_PUSH, { method:'POST', headers:{ 'content-type':'application/json', authorization:`Bearer ${token}` }, body: JSON.stringify({ para, id }) });
+    const datos = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    if(!r.ok || datos.error) console.warn('push', r.status, datos);
+    return datos;
+  } catch(e){ console.warn('push', e); return null; }
 }
 
 /* ============ COMISIONES ============ */

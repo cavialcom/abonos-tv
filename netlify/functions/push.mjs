@@ -62,23 +62,23 @@ export default async (req) => {
     });
     if (!item) return json({ enviados: 0, motivo: 'aviso inexistente, viejo o ya enviado' });
 
-    const titulo = para === 'admin'
+    const titulo = item.tipo === 'prueba' ? 'Abonos TV · Prueba' : para === 'admin'
       ? `Abonos TV · ${item.vendedorNombre || item.vendedor || 'Vendedor'}`
       : 'Abonos TV · Novedad del admin';
     const payload = JSON.stringify({ title: titulo, body: item.texto, tag: `${para}-${id}`, url: './' });
 
     const subs = await db.collection(`push/${para}/subs`).get();
-    let enviados = 0;
+    let enviados = 0, detalle = '';
     await Promise.all(subs.docs.map(async (d) => {
       const sub = d.data().sub;
       try { await enviar.sendNotification(sub, payload, { TTL: 86400, urgency: 'high' }); enviados++; }
       catch (e) {
         // Suscripción vencida o borrada del celular: se elimina
         if (e.statusCode === 404 || e.statusCode === 410) await d.ref.delete().catch(() => {});
-        else console.error('push', e.statusCode, e.body || e.message);
+        else { detalle = `${e.statusCode || ''} ${(e.body || e.message || '').toString().slice(0, 80)}`.trim(); console.error('push', detalle); }
       }
     }));
-    return json({ enviados });
+    return json({ enviados, suscriptos: subs.size, detalle });
   } catch (e) {
     console.error(e);
     return json({ error: 'error interno' }, 500);
