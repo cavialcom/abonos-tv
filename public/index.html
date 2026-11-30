@@ -118,6 +118,11 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;ma
 .app-check{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;cursor:pointer;font-size:13px}
 .app-check:hover{border-color:#6366f1}
 .app-check input{accent-color:#6366f1;cursor:pointer}
+.app-check label{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:1;cursor:pointer;min-width:0;margin:0;text-align:left;font-size:13px;color:inherit;font-weight:normal}
+.app-check input[type=checkbox]{width:auto;flex:none;margin:0}
+.app-check .app-cod{width:92px;flex:none;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:13px;letter-spacing:1px;cursor:text}
+.app-check .app-cod:disabled{opacity:.35}
+.badge .cod{color:#fbbf24;margin-left:4px;letter-spacing:.5px}
 .preview{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px 14px;font-size:12.5px;color:#94a3b8;margin-bottom:14px;line-height:1.6}
 .preview strong{color:#c7d2fe}
 .history{max-height:260px;overflow-y:auto;margin-top:8px;font-size:13px}
@@ -183,6 +188,18 @@ function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'
 function nombreApp(user, id){
   const b = BASE_APPS.find(a=>a.id===id); if(b) return b.nombre;
   const c = (user.customApps||[]).find(a=>a.id===id); return c ? c.nombre : id;
+}
+// Códigos de descarga por app: c.codigosApps = { idApp: '12345' }
+function textoAppCliente(user, c, a){
+  const cod = (c.codigosApps||{})[a];
+  return cod ? `${nombreApp(user,a)} (cód. ${cod})` : nombreApp(user,a);
+}
+function htmlAppCheck(a, marcada, codigo, editable){
+  return `<div class="app-check">
+    <label><input type="checkbox" value="${a.id}" ${marcada?'checked':''}><span>${esc(a.nombre)}</span></label>
+    <input class="app-cod" data-app="${a.id}" value="${esc(codigo||'')}" placeholder="Código" inputmode="numeric" maxlength="12"
+      ${editable ? '' : 'readonly'} ${marcada ? '' : 'disabled'} title="Código de descarga">
+  </div>`;
 }
 function toast(msg, type='info'){
   const t = document.createElement('div');
@@ -1812,7 +1829,7 @@ function clientCard(c, user){
         </div>
       </div>
       <div class="badges">
-        ${(c.apps||[]).map(a => `<span class="badge ${a.startsWith('c_')?'custom':''}">${esc(nombreApp(user,a))}</span>`).join('') || '<span class="muted">Sin aplicaciones</span>'}
+        ${(c.apps||[]).map(a => `<span class="badge ${a.startsWith('c_')?'custom':''}">${esc(nombreApp(user,a))}${(c.codigosApps||{})[a] ? `<span class="cod">· ${esc(c.codigosApps[a])}</span>` : ''}</span>`).join('') || '<span class="muted">Sin aplicaciones</span>'}
       </div>
       ${c.archivado ? `
       <div class="actions">
@@ -1896,7 +1913,7 @@ function generarPDF(clientes, user, filename){
       if(c.telefono) lineas.push(`Tel: ${c.telefono}`);
       if(c.ciudad) lineas.push(`Ciudad: ${c.ciudad}`);
       if(c.codigoCliente) lineas.push(`Código cliente: ${c.codigoCliente}`);
-      const apps = (c.apps||[]).map(a=>nombreApp(user,a)).join(', ') || 'Sin apps';
+      const apps = (c.apps||[]).map(a=>textoAppCliente(user,c,a)).join(', ') || 'Sin apps';
       lineas.push(`Apps: ${apps}`);
 
       lineas.forEach(l => {
@@ -1950,7 +1967,7 @@ function enviarListadoWA(clientes, user){
     if(c.codigoCliente) lines.push(`🔑 ${c.codigoCliente}`);
     lines.push(`💰 ${fmtMoney(c.importe)}/mes`);
     lines.push(`📅 Vence: ${fmtFecha(c.vencimiento)}`);
-    const apps = (c.apps||[]).map(a=>nombreApp(user,a)).join(', ');
+    const apps = (c.apps||[]).map(a=>textoAppCliente(user,c,a)).join(', ');
     if(apps) lines.push(`📱 ${apps}`);
   });
   const text = lines.join('\n');
@@ -2017,13 +2034,9 @@ function openClientForm(id){
         </div>
       </div>
       <div class="field">
-        <label>Aplicaciones contratadas</label>
+        <label>Aplicaciones contratadas y código de descarga${canEditCode ? '' : ' 🔒'}</label>
         <div class="apps-list" id="apps-list">
-          ${allApps.map(a=>`
-            <label class="app-check">
-              <input type="checkbox" value="${a.id}" ${(c?.apps||[]).includes(a.id)?'checked':''}>
-              <span>${esc(a.nombre)}</span>
-            </label>`).join('')}
+          ${allApps.map(a => htmlAppCheck(a, (c?.apps||[]).includes(a.id), (c?.codigosApps||{})[a.id], canEditCode)).join('')}
         </div>
         <div style="display:flex;gap:8px">
           <input id="f-newapp" placeholder="Otra app (ej: Netflix, Disney+)" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;outline:none">
@@ -2059,9 +2072,19 @@ function openClientForm(id){
         codcliInput.placeholder = 'Escribí el código';
         codcliInput.focus();
         btnUnlock.remove();
+        document.querySelectorAll('#apps-list .app-cod').forEach(i => i.readOnly = false);
       });
     };
   }
+
+  // El código de cada app se habilita solo si la app está marcada
+  const appsList = document.getElementById('apps-list');
+  appsList.addEventListener('change', e => {
+    if(e.target.type !== 'checkbox') return;
+    const cod = e.target.closest('.app-check').querySelector('.app-cod');
+    cod.disabled = !e.target.checked;
+    if(e.target.checked && !cod.readOnly) cod.focus();
+  });
 
   const altaInp = document.getElementById('f-alta');
   const vencInp = document.getElementById('f-venc');
@@ -2088,10 +2111,7 @@ function openClientForm(id){
     const nueva = { id:'c_'+uid(), nombre };
     user.customApps.push(nueva);
     saveDB();
-    const label = document.createElement('label');
-    label.className = 'app-check';
-    label.innerHTML = `<input type="checkbox" value="${nueva.id}" checked><span>${esc(nueva.nombre)}</span>`;
-    document.getElementById('apps-list').appendChild(label);
+    appsList.insertAdjacentHTML('beforeend', htmlAppCheck(nueva, true, '', !codcliInput.readOnly));
     inp.value = '';
   };
 
@@ -2108,14 +2128,19 @@ function openClientForm(id){
     if(!venc){ msg.className='msg err'; msg.textContent='La fecha de vencimiento es obligatoria.'; return; }
     if(venc < alta){ msg.className='msg err'; msg.textContent='El vencimiento no puede ser anterior al alta.'; return; }
 
-    const apps = [...document.querySelectorAll('#apps-list input:checked')].map(i=>i.value);
+    const apps = [...document.querySelectorAll('#apps-list input[type=checkbox]:checked')].map(i=>i.value);
+    const codigosApps = {};
+    apps.forEach(a => {
+      const v = (document.querySelector(`#apps-list .app-cod[data-app="${a}"]`)?.value || '').trim();
+      if(v) codigosApps[a] = v;
+    });
     const datos = {
       nombre, apellido,
       email: document.getElementById('f-email').value.trim(),
       telefono: document.getElementById('f-telefono').value.trim(),
       ciudad: document.getElementById('f-ciudad').value.trim(),
       codigoCliente: codcliInput.value.trim(),
-      apps, importe
+      apps, codigosApps, importe
     };
 
     if(c){

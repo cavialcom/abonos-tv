@@ -1,6 +1,6 @@
 // Service worker de Abonos TV: deja la app guardada en el celular para que abra rápido y sin internet.
 // Los datos NO pasan por acá: los maneja Firebase (que también funciona sin conexión).
-const VERSION = 'abonos-v6';
+const VERSION = 'abonos-v7';
 const APP = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const CDN = [
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
