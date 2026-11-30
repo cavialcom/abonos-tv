@@ -811,7 +811,8 @@ async function probarPush(){
     if(!r) toast('No se pudo hablar con el servidor de notificaciones.', 'error');
     else if(r.error) toast(`Error del servidor: ${r.error}`, 'error');
     else if(r.enviados > 0) toast('Prueba enviada. Cerrá o minimizá la app: debería llegar en unos segundos.', 'success');
-    else if(!r.suscriptos) toast('El servidor no tiene ningún celular registrado para vos.', 'error');
+    else if(r.motivo) toast(`El servidor no envió la prueba: ${r.motivo}.`, 'error');
+    else if(!r.suscriptos) toast(`El servidor no tiene ningún celular registrado en "${para}".`, 'error');
     else toast(`El servicio de notificaciones rechazó el envío${r.detalle ? ' ('+r.detalle+')' : ''}.`, 'error');
   } catch(e){ console.error(e); toast(e.code === 'permission-denied' ? 'Sin permiso para crear el aviso de prueba.' : (e.message || 'Error'), 'error'); }
   if(b){ b.disabled = false; b.textContent = '🔔 Enviar notificación de prueba'; }
