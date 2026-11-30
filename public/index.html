@@ -633,6 +633,8 @@ function escucharNovedades(){
     }, e => console.warn('novedades', e));
   desuscribir.push(off);
   limpiarNovedadesViejas(buzon);
+  // Si este celular ya tenía las notificaciones activadas, se vuelve a registrar en el servidor
+  if(pushSoportado() && Notification.permission === 'granted') guardarSuscripcion().catch(()=>{});
 }
 // Borra avisos leídos de más de 30 días para que el buzón no crezca sin fin
 function limpiarNovedadesViejas(buzon){
@@ -668,7 +670,7 @@ function fmtCuando(n){
   if(d.toDateString() === ayer.toDateString()) return `Ayer ${hh}`;
   return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${hh}`;
 }
-const ICONO_NOV = { alta:'🆕', edicion:'✏️', renovacion:'🔄', archivo:'📦', borrado:'🗑️', restaurado:'↩️', comision:'💵' };
+const ICONO_NOV = { alta:'🆕', edicion:'✏️', renovacion:'🔄', archivo:'📦', borrado:'🗑️', restaurado:'↩️', comision:'💵', prueba:'🔔' };
 function htmlNovedades(){
   if(!novedades.length) return '<p class="muted" style="text-align:center;padding:24px">No hay novedades todavía.</p>';
   return novedades.map(n => `
@@ -678,7 +680,8 @@ function htmlNovedades(){
         <div>${esc(n.texto)}</div>
         <div class="nov-meta">${fmtCuando(n)}${state.isAdmin && n.vendedor ? ` · ${esc(n.vendedorNombre||'')} (${esc(n.vendedor)})` : ''}</div>
       </div>
-      ${state.isAdmin && n.vendedor && state.db[n.vendedor] ? `<button class="btn ghost sm" data-nov-ir="${esc(n.vendedor)}">Ver</button>` : ''}
+      ${state.isAdmin && n.vendedor && state.db[n.vendedor] ? `<button class="btn ghost sm" data-nov-ir="${esc(n.vendedor)}" data-nov-id="${esc(n.id)}">Ver</button>` : ''}
+      <button class="btn ghost sm" data-nov-borrar="${esc(n.id)}" title="Borrar">✕</button>
     </div>`).join('');
 }
 function abrirNovedades(){
@@ -690,20 +693,32 @@ function abrirNovedades(){
       ${bloquePush()}
       <div id="novLista" class="nov-lista">${htmlNovedades()}</div>
       <div class="modal-actions">
-        <button class="btn ghost" id="novLeer">Marcar todo como leído</button>
+        <button class="btn ghost" id="novBorrar">🗑️ Borrar todas</button>
         <button class="btn primary" id="novCerrar">Cerrar</button>
       </div>
     </div>`;
   document.body.appendChild(modal);
   activarPush();
-  const close = ()=> modal.remove();
+  // Al cerrar la ventana, todo lo que se vio queda como leído y el contador vuelve a cero
+  const close = ()=> { modal.remove(); marcarNovedadesLeidas(); };
   modal.addEventListener('click', e=>{
     if(e.target===modal) return close();
+    const borrar = e.target.closest('[data-nov-borrar]');
+    if(borrar){ borrarNovedades([borrar.dataset.novBorrar]); return; }
     const ir = e.target.closest('[data-nov-ir]');
     if(ir){ close(); enterAccountAsAdmin(ir.dataset.novIr); }
   });
   document.getElementById('novCerrar').onclick = close;
-  document.getElementById('novLeer').onclick = marcarNovedadesLeidas;
+  document.getElementById('novBorrar').onclick = ()=>{
+    if(!novedades.length) return;
+    if(confirm('¿Borrar todas las novedades de la lista?')) borrarNovedades(novedades.map(n => n.id));
+  };
+}
+function borrarNovedades(ids){
+  const buzon = buzonPropio();
+  const b = fs.batch();
+  ids.forEach(id => b.delete(fs.doc(`buzon/${buzon}/items/${id}`)));
+  b.commit().catch(e => { console.error(e); toast('No se pudieron borrar.', 'error'); });
 }
 function marcarNovedadesLeidas(){
   const buzon = buzonPropio();
