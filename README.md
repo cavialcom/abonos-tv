@@ -7,3 +7,6 @@ App para vendedores de abonos (Firebase + Netlify).
 - `firestore.rules` — reglas de seguridad (se pegan en Firebase → Firestore → Reglas).
 
 Variable de entorno necesaria en Netlify: `FIREBASE_SERVICE_ACCOUNT` (JSON de la cuenta de servicio de Firebase).
+
+## Publicación
+Netlify publica solo cada cambio que llega a `main`. En el plan gratis, los cambios subidos por alguien que no es el dueño de la cuenta solo se publican si el repositorio es **público**.
