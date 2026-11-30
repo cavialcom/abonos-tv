@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // El admin es el usuario admin@vendedores-app.com creado en Authentication
+    function esAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'admin@vendedores-app.com'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    // Vendedores: entran con su código (sesión anónima)
+    function conSesion() { return request.auth != null; }
+    function codigoValido(code) { return code.matches('^[A-Z]{2}[0-9]{4}$'); }
+
+    match /vendedores/{code} {
+      // Se puede abrir una cuenta conociendo su código, pero no listar todas
+      allow get: if conSesion();
+      allow list: if esAdmin();
+      // Solo el admin crea o borra vendedores
+      allow create: if esAdmin() && codigoValido(code);
+      allow delete: if esAdmin();
+      // El vendedor puede actualizar su cuenta, pero no tocar su comisión
+      allow update: if esAdmin() || (conSesion() &&
+        !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['comisionTipo', 'comisionValor', 'comision']));
+
+      match /clientes/{id} {
+        // existsAfter: permite subir un vendedor nuevo con sus clientes en la misma operación
+        allow read, write: if conSesion()
+          && (exists(/databases/$(database)/documents/vendedores/$(code))
+              || existsAfter(/databases/$(database)/documents/vendedores/$(code)));
+      }
+    }
+
+    // El panel de admin lee los clientes de todos los vendedores juntos
+    match /{path=**}/clientes/{id} {
+      allow read: if esAdmin();
+    }
+
+    // Novedades (🔔): buzon/admin para el admin, buzon/{codigo} para cada vendedor
+    match /buzon/{para}/items/{id} {
+      function esDueno() {
+        return para == 'admin' ? esAdmin()
+          : (conSesion() && exists(/databases/$(database)/documents/vendedores/$(para)));
+      }
+      // Cualquiera con sesión deja avisos (siempre "sin leer", con texto corto)
+      allow create: if conSesion()
+        && (para == 'admin' || exists(/databases/$(database)/documents/vendedores/$(para)))
+        && request.resource.data.leido == false
+        && request.resource.data.texto is string && request.resource.data.texto.size() < 500;
+      allow read, delete: if esDueno();
+      // El dueño solo puede marcar como leído
+      allow update: if esDueno()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leido']);
+    }
+
+    // Celulares suscriptos a notificaciones push (solo los lee el servidor)
+    match /push/{para}/subs/{id} {
+      allow create, update, delete: if para == 'admin' ? esAdmin()
+        : (conSesion() && exists(/databases/$(database)/documents/vendedores/$(para)));
+      allow read: if false;
+    }
+
+    match /config/general {
+      allow read: if conSesion();     // el WhatsApp del admin, para los envíos
+      allow write: if esAdmin();
+    }
+    match /config/historico {
+      allow read, write: if esAdmin();
+    }
+  }
+}

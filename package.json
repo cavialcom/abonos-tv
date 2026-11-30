@@ -1,0 +1,10 @@
+{
+  "name": "abonos-tv",
+  "private": true,
+  "type": "module",
+  "description": "Abonos TV: app de vendedores (Firebase + Netlify)",
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "web-push": "^3.6.7"
+  }
+}

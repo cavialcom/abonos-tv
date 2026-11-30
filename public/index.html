@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Abonos TV</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="Gestión de abonos y clientes para vendedores">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Abonos TV">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+#app{max-width:1150px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-weight:600}
+.muted{color:#94a3b8;font-size:14px}
+
+.login-wrap{display:flex;justify-content:center;align-items:center;min-height:80vh}
+.login{width:100%;max-width:400px;text-align:center;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:28px;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+.login h1{margin-bottom:6px;font-size:24px}
+.login p{margin-bottom:20px;line-height:1.5}
+.login input{width:100%;padding:14px;font-size:26px;text-align:center;letter-spacing:10px;border-radius:12px;border:1px solid #334155;background:#0f172a;color:#fff;font-weight:600;outline:none;margin-bottom:14px}
+.login input:focus{border-color:#6366f1}
+.login input.name-field{font-size:16px;letter-spacing:normal;text-align:left;font-weight:400}
+.login input.pin-field{font-size:22px;letter-spacing:8px}
+.hint{font-size:12px;color:#64748b;margin-bottom:14px;line-height:1.5}
+.code-display{display:inline-block;background:#312e81;color:#c7d2fe;padding:6px 14px;border-radius:8px;font-weight:700;letter-spacing:3px;font-size:18px;margin-bottom:16px}
+.divider{margin-top:16px;padding-top:16px;border-top:1px solid #334155}
+
+.btn{border:none;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit}
+.btn.primary{background:#6366f1;color:#fff}
+.btn.primary:hover{background:#4f46e5}
+.btn.ghost{background:transparent;color:#cbd5e1;border:1px solid #334155}
+.btn.ghost:hover{background:#334155}
+.btn.success{background:#16a34a;color:#fff}
+.btn.success:hover{background:#15803d}
+.btn.danger{background:#dc2626;color:#fff}
+.btn.danger:hover{background:#b91c1c}
+.btn.sm{padding:6px 10px;font-size:12px}
+.btn.full{width:100%}
+
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{font-size:24px}
+.code-badge{background:#312e81;color:#c7d2fe;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px;letter-spacing:1px}
+
+.banner{background:#312e81;color:#c7d2fe;padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #4338ca}
+.banner strong{color:#fff}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px}
+.stat{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px 16px}
+.stat span{display:block;font-size:12px;color:#94a3b8;margin-bottom:4px}
+.stat strong{font-size:20px}
+.stat.alerta strong{color:#f87171}
+.stat.warn strong{color:#fbbf24}
+.stat.ok strong{color:#4ade80}
+
+.toolbar{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.toolbar input[type=search]{flex:1;min-width:200px;padding:11px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;outline:none;font-size:14px}
+.toolbar input:focus{border-color:#6366f1}
+.filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.filters select{padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;cursor:pointer}
+.filters select:focus{border-color:#6366f1}
+
+.action-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#1e293b;border:1px solid #334155;border-radius:10px}
+.action-bar.has-sel{border-color:#6366f1;background:#1a1d3d}
+.action-bar .count{font-size:12px;color:#94a3b8;margin-right:auto;padding-left:4px}
+.action-bar.has-sel .count{color:#c7d2fe;font-weight:600}
+
+.client{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:16px 18px;margin-bottom:12px;transition:.15s}
+.client.selected{border-color:#6366f1;box-shadow:0 0 0 1px #6366f1}
+.client-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.client-main{display:flex;gap:10px;align-items:flex-start;flex:1;min-width:200px}
+.client-select{width:20px;height:20px;accent-color:#6366f1;cursor:pointer;margin-top:2px;flex-shrink:0}
+.client-name{font-size:17px;font-weight:600}
+.client-contact{font-size:13px;color:#94a3b8;margin-top:3px}
+.client-contact strong{color:#cbd5e1;font-weight:600}
+.client-meta{text-align:right;font-size:13px;min-width:150px}
+.client-meta .importe{font-size:18px;font-weight:700;color:#4ade80}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.badge{background:#0f172a;border:1px solid #334155;color:#cbd5e1;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600}
+.badge.custom{border-color:#7c3aed;color:#c4b5fd}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.status{font-size:12px;padding:3px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.status.ok{background:#052e16;color:#4ade80}
+.status.warn{background:#422006;color:#fbbf24}
+.status.bad{background:#450a0a;color:#f87171}
+
+.admin-card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:16px 18px;margin-bottom:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.admin-card .info{flex:1;min-width:200px}
+.admin-card .info .name{font-size:17px;font-weight:600}
+.admin-card .info .meta{font-size:13px;color:#94a3b8;margin-top:4px}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;backdrop-filter:blur(3px);overflow-y:auto}
+.modal{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto}
+.modal h2{margin-bottom:18px;font-size:20px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:600;color:#cbd5e1;margin-bottom:6px}
+.field input,.field textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:14px;outline:none;font-family:inherit}
+.field input:focus,.field textarea:focus{border-color:#6366f1}
+.field input:disabled{opacity:.6;cursor:not-allowed}
+.field input[readonly]{opacity:.55;cursor:not-allowed;background:#0a1220}
+.row{display:flex;gap:12px}
+.row .field{flex:1}
+.input-with-btn{display:flex;gap:6px;align-items:stretch}
+.input-with-btn input{flex:1}
+.input-with-btn button{padding:8px 12px;font-size:16px;line-height:1}
+.apps-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.app-check{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;cursor:pointer;font-size:13px}
+.app-check:hover{border-color:#6366f1}
+.app-check input{accent-color:#6366f1;cursor:pointer}
+.preview{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px 14px;font-size:12.5px;color:#94a3b8;margin-bottom:14px;line-height:1.6}
+.preview strong{color:#c7d2fe}
+.history{max-height:260px;overflow-y:auto;margin-top:8px;font-size:13px}
+.history div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #334155;color:#cbd5e1;gap:10px}
+.history div:last-child{border:none}
+.history .h-period{font-size:11.5px;color:#64748b;display:block;margin-top:2px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.msg{padding:10px;border-radius:8px;font-size:13px;margin-top:12px;display:none}
+.msg.err{background:#450a0a;color:#fca5a5;display:block}
+.msg.ok{background:#052e16;color:#86efac;display:block}
+.empty{text-align:center;padding:50px 20px;color:#64748b;line-height:1.7}
+
+.bell{position:relative;padding:10px 12px}
+.bell-count{position:absolute;top:-6px;right:-6px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;font-weight:700;min-width:20px;height:20px;line-height:20px;padding:0 5px;text-align:center}
+.nov-lista{max-height:55vh;overflow-y:auto;margin:0 -6px}
+.nov{display:flex;gap:10px;align-items:flex-start;padding:10px 8px;border-bottom:1px solid #334155;font-size:14px;line-height:1.4}
+.nov:last-child{border:none}
+.nov.nueva{background:#1a1d3d;border-radius:8px}
+.nov-ico{font-size:18px;line-height:1.2}
+.nov-meta{font-size:12px;color:#94a3b8;margin-top:3px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e293b;border:1px solid #334155;color:#e2e8f0;padding:12px 20px;border-radius:10px;font-size:13px;z-index:200;transition:opacity .4s;box-shadow:0 4px 12px rgba(0,0,0,.4);max-width:90vw}
+.toast.success{border-color:#16a34a;color:#86efac}
+.toast.error{border-color:#dc2626;color:#fca5a5}
+
+@media(max-width:600px){.apps-list{grid-template-columns:1fr}.row{flex-direction:column;gap:0}.client-meta{text-align:left;width:100%}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ============ CONFIG ============ */
+const CODE_RE = /^[A-Z]{2}\d{4}$/;
+const PIN_RE = /^\d{6}$/;
+const DIAS_ABONO = 30;
+const DIAS_POR_VENCER = 7;
+const BASE_APPS = [
+  {id:'tv', nombre:'TV y Películas'},
+  {id:'yt', nombre:'YouTube Premium'},
+  {id:'sp', nombre:'Spotify'}
+];
+let state = {
+  code:null, db:null, search:'', filterEstado:'', filterCiudad:'', sortBy:'vencimiento',
+  isAdmin:false, masterUnlocked:false, selected:new Set(), lastFilteredIds:[]
+};
+
+/* ============ UTILS ============ */
+const uid = () => Math.random().toString(36).slice(2,9);
+function hoyISO(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function fmtFecha(iso){ if(!iso) return '—'; const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
+function fmtMoney(n){ return '$' + Number(n||0).toLocaleString('es-AR'); }
+function addDias(iso, n){
+  const [y,m,d] = iso.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  dt.setDate(dt.getDate() + n);
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+}
+function efectivoVenc(c){ return c.vencimiento || '1900-01-01'; }
+function diasHasta(iso){
+  if(!iso) return -99999;
+  return Math.ceil((new Date(iso+'T12:00:00') - new Date(hoyISO()+'T12:00:00')) / 86400000);
+}
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nombreApp(user, id){
+  const b = BASE_APPS.find(a=>a.id===id); if(b) return b.nombre;
+  const c = (user.customApps||[]).find(a=>a.id===id); return c ? c.nombre : id;
+}
+function toast(msg, type='info'){
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; }, 2400);
+  setTimeout(()=>{ t.remove(); }, 3000);
+}
+
+/* ============ FIREBASE ============ */
+// 👇 Pegá acá la configuración de tu proyecto (Configuración del proyecto → Tus apps)
+const firebaseConfig = {
+  apiKey: "AIzaSyDE2Nq8EnFXLhm-fdE96JYttJsDVeBVa7E",
+  authDomain: "vendedores-b83a8.firebaseapp.com",
+  projectId: "vendedores-b83a8",
+  storageBucket: "vendedores-b83a8.firebasestorage.app",
+  messagingSenderId: "46857338881",
+  appId: "1:46857338881:web:79b47fb4406b29c9f4c000"
+};
+const ADMIN_EMAIL = 'admin@vendedores-app.com'; // usuario de admin creado en Firebase Authentication
+const USAR_EMULADOR = new URLSearchParams(location.search).has('emulador'); // solo para pruebas
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const fs = firebase.firestore();
+if(USAR_EMULADOR){
+  auth.useEmulator('http://127.0.0.1:9099');
+  fs.useEmulator('127.0.0.1', 8080);
+} else {
+  // Funciona aunque se corte internet: guarda local y sincroniza al volver la conexión
+  fs.enablePersistence({ synchronizeTabs: true }).catch(()=>{});
+}
+
+// App secundaria: verifica la contraseña de admin sin cerrar la sesión actual
+function appVerificacion(){
+  let app = firebase.apps.find(a => a.name === 'verif');
+  if(!app){
+    app = firebase.initializeApp(firebaseConfig, 'verif');
+    if(USAR_EMULADOR){ app.auth().useEmulator('http://127.0.0.1:9099'); app.firestore().useEmulator('127.0.0.1', 8080); }
+  }
+  return app;
+}
+async function verificarPinAdmin(pin){
+  const app = appVerificacion();
+  try { await app.auth().signInWithEmailAndPassword(ADMIN_EMAIL, pin); return app; }
+  catch(e){ throw traducirErrorAuth(e); }
+}
+function traducirErrorAuth(e){
+  const c = (e && e.code) || '';
+  if(c.includes('too-many-requests')) return new Error('Demasiados intentos. Esperá unos minutos y probá de nuevo.');
+  if(c.includes('network')) return new Error('Sin conexión a internet.');
+  if(c.includes('wrong-password') || c.includes('invalid-credential') || c.includes('invalid-login') || c.includes('user-not-found')) return new Error('Contraseña incorrecta.');
+  return new Error('No se pudo verificar la contraseña (' + (c || e.message) + ').');
+}
+const esAdminAuth = () => !!(auth.currentUser && auth.currentUser.email === ADMIN_EMAIL);
+async function asegurarAnonimo(){
+  if(auth.currentUser && !esAdminAuth()) return;
+  if(auth.currentUser) await auth.signOut();
+  await auth.signInAnonymously();
+}
+
+/* ============ DATOS EN FIRESTORE ============ */
+// La app trabaja sobre state.db (mismo formato de siempre) y saveDB() sube solo lo que cambió.
+// Estructura: vendedores/{codigo}  ·  vendedores/{codigo}/clientes/{id}  ·  config/general  ·  config/historico
+let ultimoGuardado = {};      // ruta → JSON de lo último que está en la nube
+let desuscribir = [];         // listeners activos
+let cfgCache = {};
+let histCache = { porMes:{} };
+let colaGuardado = Promise.resolve();
+
+const limpio = (o) => JSON.parse(JSON.stringify(o));   // saca los undefined (Firestore no los acepta)
+function datosVendedor(acc){ const { clients, code, ...resto } = acc; return limpio(resto); }
+
+const saveDB = () => { colaGuardado = colaGuardado.then(sincronizar).catch(errorGuardado); return colaGuardado; };
+function errorGuardado(e){
+  console.error(e);
+  toast('⚠️ No se pudo guardar en la nube. Revisá la conexión y volvé a intentar.', 'error');
+}
+async function sincronizar(){
+  const ops = [];
+  const vivas = new Set();
+  Object.entries(state.db).forEach(([code, acc]) => {
+    const pv = `vendedores/${code}`;
+    vivas.add(pv);
+    const dv = datosVendedor(acc), jv = JSON.stringify(dv);
+    if(ultimoGuardado[pv] !== jv){ ops.push({ tipo:'set', ruta:pv, datos:dv }); ultimoGuardado[pv] = jv; }
+    (acc.clients || []).forEach(c => {
+      const pc = `${pv}/clientes/${c.id}`;
+      vivas.add(pc);
+      const dc = limpio(c), jc = JSON.stringify(dc);
+      if(ultimoGuardado[pc] !== jc){ ops.push({ tipo:'set', ruta:pc, datos:dc }); ultimoGuardado[pc] = jc; }
+    });
+  });
+  // Lo que estaba cargado y ya no existe: se borra (primero los clientes, después el vendedor)
+  const borrar = Object.keys(ultimoGuardado).filter(r => !vivas.has(r)).sort((a,b)=> b.length - a.length);
+  borrar.forEach(r => { ops.push({ tipo:'del', ruta:r }); delete ultimoGuardado[r]; });
+  for(let i = 0; i < ops.length; i += 400){
+    const batch = fs.batch();
+    ops.slice(i, i+400).forEach(op => op.tipo === 'set' ? batch.set(fs.doc(op.ruta), op.datos) : batch.delete(fs.doc(op.ruta)));
+    try { await batch.commit(); }
+    catch(e){ ops.slice(i, i+400).forEach(op => delete ultimoGuardado[op.ruta]); throw e; }
+  }
+}
+
+const loadConfig = () => ({ ...cfgCache });
+const saveConfig = (c) => { cfgCache = { ...c }; fs.doc('config/general').set(limpio(cfgCache)).catch(errorGuardado); };
+const loadHist = () => JSON.parse(JSON.stringify(histCache));
+const saveHist = (h) => { histCache = limpio(h); fs.doc('config/historico').set(histCache).catch(errorGuardado); };
+
+// Aplica cambios que llegan de otros dispositivos sin romper las referencias que usa la pantalla
+function reemplazarEnLugar(obj, datos){
+  Object.keys(obj).forEach(k => { if(k !== 'clients' && k !== 'code' && !(k in datos)) delete obj[k]; });
+  Object.assign(obj, datos);
+}
+function aplicarVendedor(code, datos){
+  const ruta = `vendedores/${code}`;
+  if(datos === null){
+    delete state.db[code];
+    Object.keys(ultimoGuardado).filter(r => r === ruta || r.startsWith(ruta + '/')).forEach(r => delete ultimoGuardado[r]);
+    return;
+  }
+  ultimoGuardado[ruta] = JSON.stringify(datos);
+  if(state.db[code]) reemplazarEnLugar(state.db[code], datos);
+  else state.db[code] = { ...datos, clients: state.db[code]?.clients || [] };
+  state.db[code].clients = state.db[code].clients || [];
+  state.db[code].customApps = state.db[code].customApps || [];
+}
+function aplicarCliente(code, id, datos){
+  const ruta = `vendedores/${code}/clientes/${id}`;
+  if(!state.db[code]){
+    if(datos === null){ delete ultimoGuardado[ruta]; return; }   // cliente de un vendedor ya borrado
+    state.db[code] = { clients: [], customApps: [] };             // llega antes que el vendedor
+  }
+  const lista = state.db[code].clients;
+  const i = lista.findIndex(c => c.id === id);
+  if(datos === null){ if(i >= 0) lista.splice(i, 1); delete ultimoGuardado[ruta]; return; }
+  ultimoGuardado[ruta] = JSON.stringify(datos);
+  if(i >= 0) reemplazarEnLugar(lista[i], datos); else lista.push(datos);
+}
+let rerenderPendiente = false;
+function refrescarPantalla(){
+  if(document.querySelector('.overlay')){ rerenderPendiente = true; return; }  // no interrumpir un formulario abierto
+  rerenderPendiente = false;
+  if(state.isAdmin && !state.code) renderAdmin();
+  else if(state.code && state.db[state.code]) renderList();
+  else if(state.code && !state.db[state.code]){ cerrarSesion('La cuenta fue eliminada.'); }
+}
+// Cuando se cierra un modal, si llegaron cambios mientras estaba abierto, se refresca
+new MutationObserver(()=>{ if(rerenderPendiente && !document.querySelector('.overlay')) refrescarPantalla(); })
+  .observe(document.body, { childList:true });
+
+function cortarSuscripciones(){
+  novedades = [];
+  desuscribir.forEach(f => { try{ f(); }catch(e){} });
+  desuscribir = [];
+  ultimoGuardado = {};
+  state.db = {};
+}
+// Escucha en tiempo real; la promesa se resuelve cuando llegaron los primeros datos
+function escuchar(consultas){
+  return new Promise((resolve, reject) => {
+    let faltan = consultas.length;
+    const listo = () => { if(--faltan === 0) resolve(); };
+    consultas.forEach(({ ref, alCambiar }) => {
+      let primera = true;
+      const off = ref.onSnapshot(snap => {
+        alCambiar(snap, primera);
+        if(primera){ primera = false; listo(); }
+        else if(!snap.metadata.hasPendingWrites) refrescarPantalla();
+      }, err => { console.error(err); if(primera){ primera = false; reject(err); } else toast('Se perdió la conexión con la nube.', 'error'); });
+      desuscribir.push(off);
+    });
+  });
+}
+const docsConfig = [
+  { ref: fs.doc('config/general'), alCambiar: s => { cfgCache = s.exists ? s.data() : {}; } }
+];
+async function cargarVendedor(code){
+  cortarSuscripciones();
+  await escuchar([
+    ...docsConfig,
+    { ref: fs.doc(`vendedores/${code}`), alCambiar: s => { if(!s.metadata.hasPendingWrites) aplicarVendedor(code, s.exists ? s.data() : null); } },
+    { ref: fs.collection(`vendedores/${code}/clientes`), alCambiar: (s) => s.docChanges().forEach(ch => {
+        if(ch.doc.metadata.hasPendingWrites) return;   // eco de un cambio propio
+        aplicarCliente(code, ch.doc.id, ch.type === 'removed' ? null : ch.doc.data()); }) }
+  ]);
+}
+async function cargarTodo(){
+  cortarSuscripciones();
+  await escuchar([
+    ...docsConfig,
+    { ref: fs.doc('config/historico'), alCambiar: s => { histCache = s.exists ? s.data() : { porMes:{} }; histCache.porMes = histCache.porMes || {}; } },
+    { ref: fs.collection('vendedores'), alCambiar: s => s.docChanges().forEach(ch => {
+        if(ch.doc.metadata.hasPendingWrites) return;
+        aplicarVendedor(ch.doc.id, ch.type === 'removed' ? null : ch.doc.data()); }) },
+    { ref: fs.collectionGroup('clientes'), alCambiar: s => s.docChanges().forEach(ch => {
+        if(ch.doc.metadata.hasPendingWrites) return;
+        aplicarCliente(ch.doc.ref.parent.parent.id, ch.doc.id, ch.type === 'removed' ? null : ch.doc.data()); }) }
+  ]);
+  // Clientes cuyo vendedor ya no existe (no debería pasar): se descartan de la vista
+  Object.keys(state.db).forEach(code => { if(!ultimoGuardado[`vendedores/${code}`]) delete state.db[code]; });
+}
+function pantallaCargando(txt){
+  document.getElementById('app').innerHTML = `<div class="login-wrap"><div class="login"><h1>⏳</h1><p class="muted">${esc(txt||'Cargando…')}</p></div></div>`;
+}
+async function cerrarSesion(msg){
+  cortarSuscripciones();
+  state = { code:null, db:{}, search:'', filterEstado:'', filterCiudad:'', sortBy:'vencimiento', isAdmin:false, masterUnlocked:false, selected:new Set(), lastFilteredIds:[], adminMesFiltro:'' };
+  try { await asegurarAnonimo(); } catch(e){ console.error(e); }
+  renderLogin(msg);
+}
+
+/* ============ LOGIN ============ */
+function renderLogin(msg, prefill=''){
+  document.getElementById('app').innerHTML = `
+    <div class="login-wrap">
+      <div class="login">
+        <h1>🔐 Acceso</h1>
+        <p class="muted">Ingresá tu código personal</p>
+        <div class="hint">Formato: 2 letras + 4 dígitos (ej: AV4422)</div>
+        <input id="codeInput" inputmode="text" maxlength="6" placeholder="AV4422"
+               autocomplete="off" value="${esc(prefill)}">
+        <button class="btn primary full" id="btnLogin">Ingresar</button>
+        <div class="divider">
+          <button class="btn ghost full" id="btnAdmin">👑 Entrar como administrador</button>
+        </div>
+        ${bloqueInstalar()}
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>`;
+  activarInstalar();
+  const inp = document.getElementById('codeInput');
+  inp.focus();
+  inp.addEventListener('input', ()=>{
+    inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  });
+  const submit = ()=> attemptLogin(inp.value);
+  document.getElementById('btnLogin').onclick = submit;
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); });
+  document.getElementById('btnAdmin').onclick = promptAdminLogin;
+  if(msg){ const m=document.getElementById('msg'); m.className='msg err'; m.textContent=msg; }
+}
+
+async function attemptLogin(code){
+  const m = document.getElementById('msg');
+  if(!CODE_RE.test(code)){
+    m.className='msg err'; m.textContent='Formato inválido. Usá 2 letras + 4 dígitos. Ej: AV4422';
+    return;
+  }
+  const btn = document.getElementById('btnLogin');
+  btn.disabled = true; btn.textContent = 'Buscando…';
+  try {
+    await asegurarAnonimo();
+    const snap = await fs.doc(`vendedores/${code}`).get();
+    if(!snap.exists){ renderCreateAccount(code); return; }
+    pantallaCargando('Cargando clientes…');
+    await cargarVendedor(code);
+    state.code = code;
+    state.isAdmin = false;
+    state.selected = new Set();
+    escucharNovedades();
+    renderApp();
+  } catch(e){
+    console.error(e);
+    renderLogin('No se pudo conectar. Revisá tu conexión a internet.', code);
+  }
+}
+
+function promptAdminLogin(){
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:360px">
+      <h2>👑 Administrador</h2>
+      <p class="muted" style="margin-bottom:14px">Ingresá tu contraseña maestra de 6 dígitos.</p>
+      <div class="field">
+        <input id="masterInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••••"
+               style="font-size:22px;letter-spacing:8px;text-align:center">
+      </div>
+      <div class="msg" id="masterMsg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="masterCancel">Cancelar</button>
+        <button class="btn primary" id="masterOk">Ingresar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const inp = document.getElementById('masterInput');
+  inp.focus();
+  inp.addEventListener('input', ()=> inp.value = inp.value.replace(/\D/g,'').slice(0,6));
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('masterCancel').onclick = close;
+  const okBtn = document.getElementById('masterOk');
+  const submit = async ()=>{
+    const m = document.getElementById('masterMsg');
+    if(!PIN_RE.test(inp.value)){ m.className='msg err'; m.textContent='La contraseña tiene 6 dígitos.'; return; }
+    okBtn.disabled = true; okBtn.textContent = 'Verificando…';
+    try {
+      await auth.signInWithEmailAndPassword(ADMIN_EMAIL, inp.value);
+    } catch(e){
+      okBtn.disabled = false; okBtn.textContent = 'Ingresar';
+      m.className = 'msg err'; m.textContent = traducirErrorAuth(e).message;
+      inp.value = ''; inp.focus();
+      return;
+    }
+    close();
+    pantallaCargando('Cargando todas las cuentas…');
+    try { await cargarTodo(); }
+    catch(e){ console.error(e); await cerrarSesion('No se pudieron cargar los datos. Probá de nuevo.'); return; }
+    state.isAdmin = true;
+    state.masterUnlocked = true;
+    state.code = null;
+    state.selected = new Set();
+    escucharNovedades();
+    renderAdmin();
+  };
+  okBtn.onclick = submit;
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); });
+}
+
+/* ============ INSTALAR COMO APP (PWA) ============ */
+let eventoInstalar = null;
+const yaInstalada = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  eventoInstalar = e;
+  const b = document.getElementById('btnInstalar'); if(b) b.parentElement.style.display = '';
+});
+window.addEventListener('appinstalled', () => { eventoInstalar = null; const b = document.getElementById('instalarBox'); if(b) b.remove(); toast('¡App instalada!', 'success'); });
+function bloqueInstalar(){
+  if(yaInstalada()) return '';
+  if(esIOS()) return `<div class="hint" id="instalarBox" style="margin-top:16px;margin-bottom:0">📲 Para instalarla: tocá <strong>Compartir</strong> <span style="font-size:15px">⎋</span> y después <strong>“Agregar a inicio”</strong>.</div>`;
+  return `<div id="instalarBox" style="margin-top:12px;${eventoInstalar ? '' : 'display:none'}"><button class="btn success full" id="btnInstalar">📲 Instalar la app en este celular</button></div>`;
+}
+function activarInstalar(){
+  const b = document.getElementById('btnInstalar');
+  if(!b) return;
+  b.onclick = async () => {
+    if(!eventoInstalar) return;
+    eventoInstalar.prompt();
+    await eventoInstalar.userChoice.catch(()=>{});
+    eventoInstalar = null;
+    b.parentElement.style.display = 'none';
+  };
+}
+if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e)));
+}
+
+/* ============ CREAR CUENTA ============ */
+// Un código nuevo crea una cuenta, pero solo si se ingresa la contraseña de admin
+function renderCreateAccount(code, msg){
+  document.getElementById('app').innerHTML = `
+    <div class="login-wrap">
+      <div class="login">
+        <h1>🆕 Nueva cuenta</h1>
+        <p class="muted">Código disponible:</p>
+        <div class="code-display">${esc(code)}</div>
+        <input id="nameInput" class="name-field" placeholder="Nombre de la cuenta (ej: Ave Larga)" autocomplete="off">
+        <div class="hint" style="text-align:left;margin-bottom:6px">Para crear la cuenta hace falta la contraseña del administrador.</div>
+        <input id="pinInput" class="pin-field" type="password" inputmode="numeric" maxlength="6" placeholder="Contraseña admin" autocomplete="off">
+        <button class="btn primary full" id="btnCreate">Crear cuenta</button>
+        <button class="btn ghost full" id="btnBack" style="margin-top:10px">Volver</button>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>`;
+  const nameInp = document.getElementById('nameInput');
+  const pinInp = document.getElementById('pinInput');
+  pinInp.addEventListener('input', ()=> pinInp.value = pinInp.value.replace(/\D/g,'').slice(0,6));
+  nameInp.focus();
+  const showErr = (t)=>{ const el=document.getElementById('msg'); el.className='msg err'; el.textContent=t; };
+  const btn = document.getElementById('btnCreate');
+  const create = async ()=>{
+    const nombre = nameInp.value.trim();
+    if(!nombre){ showErr('Poné un nombre para la cuenta.'); return; }
+    if(!PIN_RE.test(pinInp.value)){ showErr('Ingresá la contraseña de administrador (6 dígitos).'); return; }
+    btn.disabled = true; btn.textContent = 'Creando…';
+    let app;
+    try {
+      app = await verificarPinAdmin(pinInp.value);
+      const ref = app.firestore().doc(`vendedores/${code}`);
+      if((await ref.get()).exists){ showErr(`El código ${code} ya está en uso. Probá con otro.`); return; }
+      await ref.set({ nombre, comisionTipo:'porcentaje', comisionValor:0, customApps: [], createdAt: hoyISO() });
+    } catch(e){
+      console.error(e);
+      showErr(e.message || 'No se pudo crear la cuenta.');
+      pinInp.value = '';
+      return;
+    } finally {
+      if(app) app.auth().signOut().catch(()=>{});
+      btn.disabled = false; btn.textContent = 'Crear cuenta';
+    }
+    pantallaCargando('Abriendo la cuenta…');
+    await cargarVendedor(code);
+    state.code = code;
+    state.isAdmin = false;
+    state.selected = new Set();
+    escucharNovedades();
+    renderApp();
+  };
+  btn.onclick = create;
+  nameInp.addEventListener('keydown', e=>{ if(e.key==='Enter') pinInp.focus(); });
+  pinInp.addEventListener('keydown', e=>{ if(e.key==='Enter') create(); });
+  document.getElementById('btnBack').onclick = ()=> renderLogin(undefined, code);
+  if(msg) showErr(msg);
+}
+
+/* ============ NOVEDADES (🔔) ============ */
+// Cada cambio en un cliente deja un aviso: si lo hace un vendedor, le llega al admin;
+// si lo hace el admin dentro de la cuenta de un vendedor, le llega a ese vendedor.
+// Buzones: buzon/admin/items  ·  buzon/{codigo}/items
+let novedades = [];
+const MAX_NOVEDADES = 50;
+
+function buzonPropio(){ return state.isAdmin ? 'admin' : state.code; }
+function nombreCliente(c){ return `${c.nombre||''} ${c.apellido||''}`.trim(); }
+
+// Registra un aviso para la otra parte. tipo: alta | edicion | renovacion | archivo | borrado | restaurado | comision
+function avisar(tipo, texto, extra = {}){
+  const code = extra.code || state.code;
+  if(!code) return;
+  const para = state.isAdmin ? code : 'admin';
+  const acc = state.db[code] || {};
+  const item = {
+    tipo, texto, vendedor: code, vendedorNombre: acc.nombre || '',
+    autor: state.isAdmin ? 'admin' : 'vendedor',
+    clienteId: extra.clienteId || null,
+    fecha: firebase.firestore.FieldValue.serverTimestamp(),
+    fechaLocal: new Date().toISOString(),
+    leido: false
+  };
+  fs.collection(`buzon/${para}/items`).add(item)
+    .then(ref => enviarPush(para, ref.id))
+    .catch(e => console.warn('aviso', e));
+}
+
+function escucharNovedades(){
+  const buzon = buzonPropio();
+  if(!buzon) return;
+  const off = fs.collection(`buzon/${buzon}/items`).orderBy('fecha', 'desc').limit(MAX_NOVEDADES)
+    .onSnapshot(s => {
+      novedades = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      actualizarCampana();
+      const lista = document.getElementById('novLista');
+      if(lista) lista.innerHTML = htmlNovedades();
+    }, e => console.warn('novedades', e));
+  desuscribir.push(off);
+  limpiarNovedadesViejas(buzon);
+}
+// Borra avisos leídos de más de 30 días para que el buzón no crezca sin fin
+function limpiarNovedadesViejas(buzon){
+  const limite = new Date(Date.now() - 30*86400000);
+  fs.collection(`buzon/${buzon}/items`).where('fecha', '<', limite).limit(100).get()
+    .then(s => { const b = fs.batch(); let n = 0; s.docs.forEach(d => { if(d.data().leido){ b.delete(d.ref); n++; } }); if(n) return b.commit(); })
+    .catch(()=>{});
+}
+
+const sinLeer = () => novedades.filter(n => !n.leido).length;
+function botonCampana(){
+  const n = sinLeer();
+  return `<button class="btn ghost bell" id="btnBell" title="Novedades">🔔<span class="bell-count" id="bellCount" style="${n?'':'display:none'}">${n>99?'99+':n}</span></button>`;
+}
+function actualizarCampana(){
+  const el = document.getElementById('bellCount');
+  if(!el) return;
+  const n = sinLeer();
+  el.textContent = n > 99 ? '99+' : n;
+  el.style.display = n ? '' : 'none';
+}
+function activarCampana(){
+  const b = document.getElementById('btnBell');
+  if(b) b.onclick = abrirNovedades;
+}
+
+function fmtCuando(n){
+  const d = n.fecha && n.fecha.toDate ? n.fecha.toDate() : new Date(n.fechaLocal || Date.now());
+  const hoy = new Date();
+  const hh = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  if(d.toDateString() === hoy.toDateString()) return `Hoy ${hh}`;
+  const ayer = new Date(hoy); ayer.setDate(hoy.getDate()-1);
+  if(d.toDateString() === ayer.toDateString()) return `Ayer ${hh}`;
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${hh}`;
+}
+const ICONO_NOV = { alta:'🆕', edicion:'✏️', renovacion:'🔄', archivo:'📦', borrado:'🗑️', restaurado:'↩️', comision:'💵' };
+function htmlNovedades(){
+  if(!novedades.length) return '<p class="muted" style="text-align:center;padding:24px">No hay novedades todavía.</p>';
+  return novedades.map(n => `
+    <div class="nov ${n.leido?'':'nueva'}">
+      <div class="nov-ico">${ICONO_NOV[n.tipo] || '🔔'}</div>
+      <div style="flex:1">
+        <div>${esc(n.texto)}</div>
+        <div class="nov-meta">${fmtCuando(n)}${state.isAdmin && n.vendedor ? ` · ${esc(n.vendedorNombre||'')} (${esc(n.vendedor)})` : ''}</div>
+      </div>
+      ${state.isAdmin && n.vendedor && state.db[n.vendedor] ? `<button class="btn ghost sm" data-nov-ir="${esc(n.vendedor)}">Ver</button>` : ''}
+    </div>`).join('');
+}
+function abrirNovedades(){
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:520px">
+      <h2>🔔 Novedades</h2>
+      ${bloquePush()}
+      <div id="novLista" class="nov-lista">${htmlNovedades()}</div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="novLeer">Marcar todo como leído</button>
+        <button class="btn primary" id="novCerrar">Cerrar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  activarPush();
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{
+    if(e.target===modal) return close();
+    const ir = e.target.closest('[data-nov-ir]');
+    if(ir){ close(); enterAccountAsAdmin(ir.dataset.novIr); }
+  });
+  document.getElementById('novCerrar').onclick = close;
+  document.getElementById('novLeer').onclick = marcarNovedadesLeidas;
+}
+function marcarNovedadesLeidas(){
+  const buzon = buzonPropio();
+  const pendientes = novedades.filter(n => !n.leido);
+  if(!pendientes.length) return;
+  const b = fs.batch();
+  pendientes.forEach(n => b.update(fs.doc(`buzon/${buzon}/items/${n.id}`), { leido: true }));
+  b.commit().catch(e => { console.error(e); toast('No se pudo actualizar.', 'error'); });
+}
+
+/* ============ NOTIFICACIONES PUSH ============ */
+// Cada celular puede suscribirse para recibir los avisos aunque la app esté cerrada.
+// Suscripciones: push/{admin|codigo}/subs/{id}. El envío lo hace la función /api/push (Netlify).
+const API_PUSH = '/api/push';
+const pushSoportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function b64aBytes(b64){
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+async function idSuscripcion(sub){
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2,'0')).join('').slice(0, 40);
+}
+async function estadoPush(){
+  if(!pushSoportado()) return (esIOS() && !yaInstalada()) ? 'ios-instalar' : 'no';
+  if(Notification.permission === 'denied') return 'bloqueado';
+  const reg = await navigator.serviceWorker.getRegistration();
+  if(!reg) return 'no';
+  const sub = await reg.pushManager.getSubscription();
+  return sub ? 'activo' : 'inactivo';
+}
+function bloquePush(){ return `<div id="pushBox" class="preview" style="margin-bottom:12px">📲 Revisando notificaciones…</div>`; }
+async function activarPush(){
+  const box = document.getElementById('pushBox');
+  if(!box) return;
+  let est = 'no';
+  try { est = await estadoPush(); } catch(e){ console.warn(e); }
+  const quien = state.isAdmin ? 'los cambios de los vendedores' : 'los cambios que haga el admin en tus clientes';
+  if(est === 'activo'){
+    box.innerHTML = `✅ Este celular recibe avisos de ${quien}, aunque la app esté cerrada. <a href="#" id="pushOff" style="color:#94a3b8">Desactivar</a>`;
+    document.getElementById('pushOff').onclick = async (e)=>{ e.preventDefault(); await desuscribirPush(); activarPush(); };
+  } else if(est === 'inactivo'){
+    box.innerHTML = `<div style="margin-bottom:8px">Recibí un aviso en este celular cada vez que haya ${quien}.</div><button class="btn success full" id="pushOn">📲 Activar notificaciones en este celular</button>`;
+    document.getElementById('pushOn').onclick = async ()=>{
+      const b = document.getElementById('pushOn'); b.disabled = true; b.textContent = 'Activando…';
+      try { await suscribirPush(); toast('Notificaciones activadas', 'success'); }
+      catch(e){ console.error(e); toast(e.message || 'No se pudieron activar las notificaciones.', 'error'); }
+      activarPush();
+    };
+  } else if(est === 'bloqueado'){
+    box.innerHTML = '🔕 Las notificaciones están bloqueadas para esta app. Habilitalas desde la configuración del navegador (ícono del candado o ajustes del sitio) y volvé a abrir esta ventana.';
+  } else if(est === 'ios-instalar'){
+    box.innerHTML = '📲 En iPhone, primero instalá la app: tocá <strong>Compartir</strong> y <strong>“Agregar a inicio”</strong>. Después abrila desde el ícono y activá las notificaciones acá. (Necesita iOS 16.4 o más nuevo.)';
+  } else {
+    box.innerHTML = 'Este navegador no permite notificaciones. Los avisos igual aparecen acá en la 🔔.';
+  }
+}
+async function suscribirPush(){
+  const permiso = await Notification.requestPermission();
+  if(permiso !== 'granted') throw new Error('No se dio permiso para mostrar notificaciones.');
+  const reg = await navigator.serviceWorker.ready;
+  const r = await fetch(API_PUSH);
+  if(!r.ok) throw new Error('El servidor de notificaciones no responde todavía.');
+  const { publicKey } = await r.json();
+  let sub = await reg.pushManager.getSubscription();
+  if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(publicKey) });
+  const id = await idSuscripcion(sub);
+  await fs.doc(`push/${buzonPropio()}/subs/${id}`).set({
+    sub: JSON.parse(JSON.stringify(sub)),
+    creado: firebase.firestore.FieldValue.serverTimestamp(),
+    dispositivo: navigator.userAgent.slice(0, 200)
+  });
+}
+async function desuscribirPush(){
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if(!sub) return;
+    const id = await idSuscripcion(sub);
+    await fs.doc(`push/${buzonPropio()}/subs/${id}`).delete().catch(()=>{});
+    await sub.unsubscribe();
+    toast('Notificaciones desactivadas', 'success');
+  } catch(e){ console.error(e); }
+}
+// Pide al servidor que mande el aviso recién creado a los celulares del destinatario
+async function enviarPush(para, id){
+  try {
+    if(!auth.currentUser) return;
+    const token = await auth.currentUser.getIdToken();
+    await fetch(API_PUSH, { method:'POST', headers:{ 'content-type':'application/json', authorization:`Bearer ${token}` }, body: JSON.stringify({ para, id }) });
+  } catch(e){ console.warn('push', e); }
+}
+
+/* ============ COMISIONES ============ */
+// Tarifa de comisión vigente del vendedor
+function tarifaComision(acc){
+  const tipo = acc.comisionTipo || 'porcentaje';
+  const valor = acc.comisionValor !== undefined ? Number(acc.comisionValor) : Number(acc.comision || 0);
+  return { tipo, valor: valor || 0 };
+}
+// Calcula la comisión de un pago con la tarifa vigente (solo para pagos nuevos)
+function calcularComision(acc, importe, meses){
+  const { tipo, valor } = tarifaComision(acc);
+  if(tipo === 'porcentaje') return Math.round(Number(importe||0) * (valor / 100));
+  return (Number(meses)||1) * valor;
+}
+// Comisión de un pago ya registrado: usa la que quedó guardada en el pago
+function comisionDe(acc, h){
+  if(h.comision !== undefined) return Number(h.comision) || 0;
+  return calcularComision(acc, h.importe, h.meses !== undefined ? h.meses : 1);
+}
+// Datos guardados antes de esta versión: congela la comisión de cada pago con la tarifa actual
+function migrarDB(db){
+  let cambios = false;
+  Object.values(db).forEach(acc => {
+    (acc.clients || []).forEach(c => {
+      (c.historial || []).forEach(h => {
+        if(h.meses === undefined){ h.meses = 1; cambios = true; }
+        if(h.comision === undefined){ h.comision = calcularComision(acc, h.importe, h.meses); cambios = true; }
+      });
+    });
+  });
+  return cambios;
+}
+
+/* ============ TOTALES HISTÓRICOS ============ */
+// Antes de borrar algo, sus pagos se suman a un resumen por mes, así el histórico no baja.
+// Solo se puede borrar lo que no tiene comisión pendiente, por eso todo lo resumido ya está pagado.
+function sumarAlResumen(resumen, ym, cobrado, cuotas, ops, comision){
+  resumen.porMes = resumen.porMes || {};
+  const r = resumen.porMes[ym] = resumen.porMes[ym] || {cobrado:0, cuotas:0, ops:0, comision:0};
+  r.cobrado += cobrado; r.cuotas += cuotas; r.ops += ops; r.comision += comision;
+}
+function resumirPagos(resumen, acc, historial){
+  (historial||[]).forEach(h => sumarAlResumen(resumen, (h.fecha||'').slice(0,7),
+    Number(h.importe||0), h.meses !== undefined ? Number(h.meses) : 1, 1, comisionDe(acc, h)));
+}
+function totalesResumen(resumen, mes){
+  const t = {cobrado:0, cuotas:0, ops:0, comision:0};
+  Object.entries((resumen && resumen.porMes) || {}).forEach(([ym, r]) => {
+    if(!mes || ym === mes){ t.cobrado += r.cobrado; t.cuotas += r.cuotas; t.ops += r.ops; t.comision += r.comision; }
+  });
+  return t;
+}
+// Totales de un vendedor en el período (mes 'YYYY-MM' o '' para histórico), incluyendo clientes ya borrados
+function statsVendedor(acc, mes){
+  const t = {cobrado:0, cuotas:0, ops:0, comision:0, pagada:0, pendiente:0, borrado:0};
+  (acc.clients || []).forEach(c => {
+    (c.historial || []).forEach(h => {
+      if(mes && !(h.fecha||'').startsWith(mes)) return;
+      const com = comisionDe(acc, h);
+      t.cobrado += Number(h.importe || 0);
+      t.cuotas += h.meses !== undefined ? Number(h.meses) : 1;
+      t.ops++;
+      t.comision += com;
+      if(h.comisionPagada) t.pagada += com; else t.pendiente += com;
+    });
+  });
+  const b = totalesResumen(acc.resumenBorrados, mes);
+  t.cobrado += b.cobrado; t.cuotas += b.cuotas; t.ops += b.ops; t.comision += b.comision; t.pagada += b.comision;
+  t.borrado = b.cobrado;
+  return t;
+}
+// Totales de todo el negocio: vendedores actuales + vendedores ya borrados
+function statsGenerales(mes){
+  const t = {cobrado:0, comision:0, pagada:0, pendiente:0};
+  Object.values(state.db).forEach(acc => {
+    const s = statsVendedor(acc, mes);
+    t.cobrado += s.cobrado; t.comision += s.comision; t.pagada += s.pagada; t.pendiente += s.pendiente;
+  });
+  const h = totalesResumen(loadHist(), mes);
+  t.cobrado += h.cobrado; t.comision += h.comision; t.pagada += h.comision;
+  return t;
+}
+
+/* ============ PANEL ADMIN ============ */
+function getComisionPendiente(acc) {
+  let pendiente = 0;
+  (acc.clients || []).forEach(c => {
+    (c.historial || []).forEach(h => {
+      if (!h.comisionPagada) pendiente += comisionDe(acc, h);
+    });
+  });
+  return pendiente;
+}
+
+function renderAdmin(){
+  const codes = Object.keys(state.db);
+  const accounts = codes.map(code => ({ code, ...state.db[code], clients: state.db[code].clients || [] }));
+  const hoy = hoyISO();
+  const totalClients = accounts.reduce((s,a)=> s + a.clients.filter(c=>!c.archivado).length, 0);
+  
+  if(typeof state.adminMesFiltro === 'undefined') state.adminMesFiltro = '';
+  const g = statsGenerales(state.adminMesFiltro);
+  const periodoTxt = state.adminMesFiltro ? 'del mes' : 'histórico';
+
+  document.getElementById('app').innerHTML = `
+    <header>
+      <div class="brand">
+        <span class="logo">👑</span>
+        <div>
+          <h1 style="font-size:20px">Panel de administrador</h1>
+          <span class="muted">Todas las cuentas · contraseña maestra activa</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost" id="btnImport">📥 Importar</button>
+        <button class="btn ghost" id="btnBackup">💾 Backup</button>
+        <button class="btn ghost" id="btnConfig">⚙️ Configuración</button>
+        <button class="btn ghost" id="btnChangeMaster">Cambiar contraseña</button>
+        ${botonCampana()}
+        <button class="btn ghost" id="btnLogoutAdmin">Salir</button>
+      </div>
+    </header>
+    
+    <div class="toolbar" style="justify-content:space-between;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:10px;background:#1e293b;padding:8px 12px;border-radius:10px;border:1px solid #334155;">
+        <span style="font-size:14px;font-weight:600;color:#cbd5e1;">📅 Liquidar comisiones de:</span>
+        <select id="adminMesFilter" style="padding:8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-family:inherit;font-weight:600;">
+          <option value="">Histórico completo</option>
+          <option value="${hoy.slice(0,7)}" ${state.adminMesFiltro === hoy.slice(0,7) ? 'selected' : ''}>Mes actual (${fmtFecha(hoy).slice(3)})</option>
+          ${Array.from({length: 6}).map((_, i) => {
+            const ahora = new Date();
+            const d = new Date(ahora.getFullYear(), ahora.getMonth() - (i+1), 1); // día 1: existe en todos los meses
+            const ym = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+            return `<option value="${ym}" ${state.adminMesFiltro === ym ? 'selected' : ''}>${d.toLocaleString('es', {month:'long', year:'numeric'}).toUpperCase()}</option>`;
+          }).join('')}
+        </select>
+      </div>
+      <button class="btn primary" id="btnNewAccount">+ Nuevo vendedor / cuenta</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span>Total cobrado (${periodoTxt})</span><strong>${fmtMoney(g.cobrado)}</strong></div>
+      <div class="stat"><span>Comisiones que pagaste</span><strong>${fmtMoney(g.pagada)}</strong></div>
+      <div class="stat ${g.pendiente>0?'warn':''}"><span>Comisiones que debés</span><strong>${fmtMoney(g.pendiente)}</strong></div>
+      <div class="stat ok"><span>Tu ganancia neta (${periodoTxt})</span><strong>${fmtMoney(g.cobrado - g.comision)}</strong></div>
+      <div class="stat"><span>Vendedores</span><strong>${accounts.length}</strong></div>
+      <div class="stat"><span>Clientes</span><strong>${totalClients}</strong></div>
+    </div>
+
+    <div id="adminList" style="display:flex;flex-direction:column;gap:12px;">
+      ${accounts.length ? accounts.map(acc => adminCard(acc, hoy)).join('') : '<div class="empty">No hay cuentas todavía.<br>Creá la primera con el botón “Nuevo vendedor / cuenta”.</div>'}
+    </div>`;
+
+  document.getElementById('btnLogoutAdmin').onclick = ()=> cerrarSesion();
+  activarCampana();
+  document.getElementById('btnImport').onclick = openImport;
+  document.getElementById('btnBackup').onclick = descargarBackup;
+  document.getElementById('btnChangeMaster').onclick = openChangeMaster;
+  document.getElementById('btnConfig').onclick = openConfig;
+  document.getElementById('btnNewAccount').onclick = openNewAccountForm;
+
+  document.getElementById('adminMesFilter').onchange = (e) => {
+    state.adminMesFiltro = e.target.value;
+    renderAdmin();
+  };
+
+  document.querySelectorAll('[data-admin-action]').forEach(el=>{
+    el.onclick = ()=>{
+      const {adminAction, code} = el.dataset;
+      if(adminAction==='enter') enterAccountAsAdmin(code);
+      if(adminAction==='edit-com') openEditCommission(code);
+      if(adminAction==='details') openCommissionDetails(code);
+      if(adminAction==='pagar-com') marcarComisionPagada(code);
+      if(adminAction==='delete') borrarVendedor(code);
+    };
+  });
+}
+
+function adminCard(acc, hoy){
+  const clientes = acc.clients || [];
+  const vigentes = clientes.filter(c => !c.archivado);
+  const archivados = clientes.length - vigentes.length;
+  const activos = vigentes.filter(c=>efectivoVenc(c)>=hoy).length;
+  const vencidos = vigentes.length - activos;
+
+  // Incluye clientes archivados y el resumen de clientes ya borrados
+  const st = statsVendedor(acc, state.adminMesFiltro);
+  const totalCobrado = st.cobrado, cuotasTotales = st.cuotas, cantOperaciones = st.ops, comisionVendedor = st.comision;
+
+  const { tipo, valor } = tarifaComision(acc);
+  const textoComision = tipo === 'porcentaje' ? `${valor}%` : `${fmtMoney(valor)} fijo/mes`;
+
+  const gananciaAdmin = totalCobrado - comisionVendedor;
+  const comisionPendienteTotal = getComisionPendiente(acc);
+
+  return `
+    <div class="admin-card">
+      <div class="info">
+        <div class="name">${esc(acc.nombre || 'Sin nombre')} <span style="font-size:12px;color:#94a3b8;font-weight:normal;">(Comisión: ${textoComision})</span></div>
+        <div class="meta">Código: <span class="code-badge">${acc.code}</span></div>
+        <div class="meta">${vigentes.length} cliente${vigentes.length===1?'':'s'} · ${activos} activo${activos===1?'':'s'} · ${vencidos} vencido${vencidos===1?'':'s'}${archivados ? ` · ${archivados} archivado${archivados===1?'':'s'}` : ''}</div>
+      </div>
+      
+      <div style="background:#0f172a;padding:12px 16px;border-radius:10px;border:1px solid #334155;min-width:250px;flex:1;max-width:350px;">
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">Resumen del período (${cantOperaciones} cobros / ${cuotasTotales} cuotas)</div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px;">
+          <span>Total Cobrado:</span> <strong>${fmtMoney(totalCobrado)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px;color:#fbbf24;">
+          <span>Le pagás al vendedor:</span> <strong>${fmtMoney(comisionVendedor)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:#4ade80;border-top:1px solid #334155;padding-top:4px;margin-top:4px;">
+          <span>Tu ganancia neta:</span> <strong>${fmtMoney(gananciaAdmin)}</strong>
+        </div>
+        ${comisionPendienteTotal > 0 ? `
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #334155; font-size:12px; color:#f87171; display:flex; justify-content:space-between; align-items:center;">
+            <span>Le debés de comisión:</span> <strong style="font-size:14px;">${fmtMoney(comisionPendienteTotal)}</strong>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="actions" style="margin-top:0; flex-direction:column; align-items:flex-end;">
+        <div style="display:flex;gap:6px;">
+          ${comisionPendienteTotal > 0 ? `<button class="btn success sm" data-admin-action="pagar-com" data-code="${acc.code}">💵 Pagar comisión</button>` : ''}
+          <button class="btn ghost sm" data-admin-action="edit-com" data-code="${acc.code}">✏️ Comisión</button>
+          <button class="btn danger sm" data-admin-action="delete" data-code="${acc.code}">🗑️</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button class="btn ghost sm" data-admin-action="details" data-code="${acc.code}">🧾 Desglose</button>
+          <button class="btn primary sm" data-admin-action="enter" data-code="${acc.code}">Ver clientes</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function marcarComisionPagada(code) {
+  const acc = state.db[code];
+  if(!acc) return;
+  const pendiente = getComisionPendiente(acc);
+  if (pendiente <= 0) return;
+
+  if(!confirm(`¿Marcar como pagada la deuda de $${pendiente.toLocaleString('es-AR')} a ${acc.nombre}?\n\nSu contador de comisiones volverá a 0.`)) return;
+
+  const clientes = acc.clients || [];
+  clientes.forEach(c => {
+    (c.historial || []).forEach(h => {
+      if (!h.comisionPagada) {
+        h.comisionPagada = true;
+        h.fechaPagoComision = hoyISO();
+      }
+    });
+  });
+
+  avisar('comision', `El admin te pagó la comisión de ${fmtMoney(pendiente)}.`, { code });
+  saveDB();
+  renderAdmin();
+  toast('Comisión liquidada correctamente', 'success');
+}
+
+function enterAccountAsAdmin(code){
+  state.code = code;
+  state.selected = new Set();
+  renderApp();
+}
+
+function openNewAccountForm(){
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:420px">
+      <h2>Nuevo vendedor / cuenta</h2>
+      <div class="field"><label>Nombre del vendedor *</label><input id="nc-name" placeholder="Ej: Ave Larga"></div>
+      <div class="field"><label>Código (2 letras + 4 dígitos) *</label><input id="nc-code" placeholder="AV4422" maxlength="6"></div>
+      
+      <div class="row">
+        <div class="field">
+          <label>Tipo de comisión</label>
+          <select id="nc-com-tipo" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:14px;outline:none;font-family:inherit;">
+            <option value="porcentaje">Porcentaje (%)</option>
+            <option value="fijo">Monto fijo ($ por mes)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label id="nc-com-label">Valor (%) *</label>
+          <input id="nc-com-val" type="number" min="0" value="20" placeholder="Ej: 20">
+        </div>
+      </div>
+      
+      <div class="msg" id="nc-msg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="nc-cancel">Cancelar</button>
+        <button class="btn primary" id="nc-ok">Crear</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const nameInp = document.getElementById('nc-name');
+  const codeInp = document.getElementById('nc-code');
+  const tipoInp = document.getElementById('nc-com-tipo');
+  const valInp = document.getElementById('nc-com-val');
+  const labelInp = document.getElementById('nc-com-label');
+  
+  nameInp.focus();
+  codeInp.addEventListener('input', ()=> codeInp.value = codeInp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6));
+  
+  tipoInp.addEventListener('change', () => {
+    if(tipoInp.value === 'porcentaje'){
+      labelInp.textContent = 'Valor (%) *';
+      valInp.value = 20;
+      valInp.max = 100;
+    } else {
+      labelInp.textContent = 'Monto fijo por mes ($) *';
+      valInp.value = 4000;
+      valInp.removeAttribute('max');
+    }
+  });
+
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('nc-cancel').onclick = close;
+  
+  const create = ()=>{
+    const nombre = nameInp.value.trim();
+    const code = codeInp.value.trim();
+    const tipo = tipoInp.value;
+    const valor = Number(valInp.value) || 0;
+    const msg = document.getElementById('nc-msg');
+    
+    if(!nombre){ msg.className='msg err'; msg.textContent='Poné un nombre.'; return; }
+    if(!CODE_RE.test(code)){ msg.className='msg err'; msg.textContent='Código inválido. Formato: 2 letras + 4 dígitos.'; return; }
+    if(state.db[code]){ msg.className='msg err'; msg.textContent=`El código ${code} ya está en uso.`; return; }
+    if(tipo === 'porcentaje' && (valor < 0 || valor > 100)){ msg.className='msg err'; msg.textContent='El porcentaje debe ser entre 0 y 100.'; return; }
+    if(tipo === 'fijo' && valor < 0){ msg.className='msg err'; msg.textContent='El monto no puede ser negativo.'; return; }
+    
+    state.db[code] = { nombre, comisionTipo: tipo, comisionValor: valor, clients: [], customApps: [], createdAt: hoyISO() };
+    saveDB();
+    close();
+    renderAdmin();
+  };
+  document.getElementById('nc-ok').onclick = create;
+  codeInp.addEventListener('keydown', e=>{ if(e.key==='Enter') create(); });
+}
+
+function openEditCommission(code){
+  const acc = state.db[code];
+  if(!acc) return;
+  
+  const tipoActual = acc.comisionTipo || 'porcentaje';
+  const valorActual = acc.comisionValor !== undefined ? acc.comisionValor : (acc.comision || 0);
+
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:400px">
+      <h2>Editar comisión</h2>
+      <p class="muted" style="margin-bottom:14px">Vendedor: <strong>${esc(acc.nombre)}</strong></p>
+      
+      <div class="row">
+        <div class="field">
+          <label>Tipo de comisión</label>
+          <select id="ec-tipo" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:14px;outline:none;font-family:inherit;">
+            <option value="porcentaje" ${tipoActual === 'porcentaje' ? 'selected' : ''}>Porcentaje (%)</option>
+            <option value="fijo" ${tipoActual === 'fijo' ? 'selected' : ''}>Monto fijo ($ por mes)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label id="ec-label">Valor</label>
+          <input id="ec-val" type="number" min="0" value="${valorActual}">
+        </div>
+      </div>
+      <div class="hint" id="ec-hint" style="margin-top:-8px;"></div>
+
+      <div class="modal-actions">
+        <button class="btn ghost" id="ec-cancel">Cancelar</button>
+        <button class="btn primary" id="ec-save">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  
+  const tipoInp = document.getElementById('ec-tipo');
+  const valInp = document.getElementById('ec-val');
+  const labelInp = document.getElementById('ec-label');
+  const hintInp = document.getElementById('ec-hint');
+  
+  function updateUI() {
+    if(tipoInp.value === 'porcentaje'){
+      labelInp.textContent = 'Porcentaje (%)';
+      hintInp.textContent = 'El vendedor se queda con este % del total cobrado. Se aplica solo a los pagos que se registren desde ahora.';
+      valInp.max = 100;
+    } else {
+      labelInp.textContent = 'Monto fijo por mes ($)';
+      hintInp.textContent = 'El vendedor cobra este monto por cada mes de abono que se cobre. Se aplica solo a los pagos que se registren desde ahora.';
+      valInp.removeAttribute('max');
+    }
+  }
+  
+  tipoInp.addEventListener('change', updateUI);
+  updateUI();
+  valInp.focus();
+
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('ec-cancel').onclick = close;
+  
+  document.getElementById('ec-save').onclick = ()=>{
+    const tipo = tipoInp.value;
+    const val = Number(valInp.value);
+    
+    if(tipo === 'porcentaje' && (val < 0 || val > 100)) { alert('El porcentaje debe ser entre 0 y 100.'); return; }
+    if(tipo === 'fijo' && val < 0) { alert('El monto no puede ser negativo.'); return; }
+    
+    acc.comisionTipo = tipo;
+    acc.comisionValor = val;
+    delete acc.comision;
+    
+    saveDB();
+    close();
+    renderAdmin();
+  };
+}
+
+function openCommissionDetails(code){
+  const acc = state.db[code];
+  if(!acc) return;
+  const clientes = acc.clients || [];
+  const mesFiltro = state.adminMesFiltro;
+  
+  const { tipo, valor } = tarifaComision(acc);
+  const textoComision = tipo === 'porcentaje' ? `${valor}%` : `${fmtMoney(valor)} fijo/mes`;
+
+  let movimientos = [];
+  clientes.forEach(c => {
+    (c.historial || []).forEach(h => {
+      if(!mesFiltro || h.fecha.startsWith(mesFiltro)){
+        const meses = h.meses !== undefined ? Number(h.meses) : 1;
+        const comOp = comisionDe(acc, h);
+        movimientos.push({ cliente: `${c.nombre} ${c.apellido}${c.archivado ? ' (archivado)' : ''}`, ...h, meses, comOp });
+      }
+    });
+  });
+
+  movimientos.sort((a,b)=> b.fecha.localeCompare(a.fecha));
+
+  // Pagos de clientes ya borrados: solo quedan como resumen (comisión ya pagada)
+  const borr = totalesResumen(acc.resumenBorrados, mesFiltro);
+  const totalCobrado = movimientos.reduce((s,m)=> s + Number(m.importe), 0) + borr.cobrado;
+  const cuotasTotales = movimientos.reduce((s,m)=> s + Number(m.meses), 0) + borr.cuotas;
+  const comisionVendedor = movimientos.reduce((s,m)=> s + m.comOp, 0) + borr.comision;
+
+  const gananciaAdmin = totalCobrado - comisionVendedor;
+
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:700px">
+      <h2>Desglose de comisiones</h2>
+      <p class="muted" style="margin-bottom:14px">Vendedor: <strong>${esc(acc.nombre)}</strong> · Comisión: <strong>${textoComision}</strong></p>
+      
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;">
+        <div style="background:#0f172a;padding:10px;border-radius:8px;border:1px solid #334155;text-align:center;">
+          <div style="font-size:11px;color:#94a3b8;">Total Cobrado</div>
+          <div style="font-size:16px;font-weight:bold;color:#cbd5e1;">${fmtMoney(totalCobrado)}</div>
+          <div style="font-size:10px;color:#64748b;">(${movimientos.length + borr.ops} op. / ${cuotasTotales} cuotas)</div>
+        </div>
+        <div style="background:#0f172a;padding:10px;border-radius:8px;border:1px solid #334155;text-align:center;">
+          <div style="font-size:11px;color:#94a3b8;">Comisión del vendedor</div>
+          <div style="font-size:16px;font-weight:bold;color:#fbbf24;">${fmtMoney(comisionVendedor)}</div>
+        </div>
+        <div style="background:#0f172a;padding:10px;border-radius:8px;border:1px solid #334155;text-align:center;">
+          <div style="font-size:11px;color:#94a3b8;">Tu ganancia neta</div>
+          <div style="font-size:16px;font-weight:bold;color:#4ade80;">${fmtMoney(gananciaAdmin)}</div>
+        </div>
+      </div>
+
+      <div class="history" style="max-height:300px;">
+        ${movimientos.length ? movimientos.map(m=>`
+          <div style="${m.comisionPagada ? 'opacity:0.6;' : ''}">
+            <div>
+              <span style="font-weight:600;color:#fff;">${esc(m.cliente)}</span>
+              <span class="h-period">${fmtFecha(m.fecha)} · ${esc(m.nota||'Pago')} (${fmtFecha(m.desde)} al ${fmtFecha(m.hasta)})</span>
+            </div>
+            <div style="text-align:right;">
+              <div style="color:#cbd5e1;font-weight:bold;">${fmtMoney(m.importe)}</div>
+              <div style="font-size:11px;color:${m.comisionPagada ? '#4ade80' : '#fbbf24'};">
+                ${m.comisionPagada ? '✅ Pagado' : '⏳ Pendiente'} (${fmtMoney(m.comOp)})
+              </div>
+            </div>
+          </div>`).join('') : (borr.ops ? '' : '<p class="muted" style="text-align:center;padding:20px;">No hay movimientos en este período.</p>')}
+        ${borr.ops ? `
+          <div style="opacity:0.6;">
+            <div>
+              <span style="font-weight:600;color:#fff;">Clientes borrados</span>
+              <span class="h-period">${borr.ops} pago${borr.ops===1?'':'s'} (solo queda el total)</span>
+            </div>
+            <div style="text-align:right;">
+              <div style="color:#cbd5e1;font-weight:bold;">${fmtMoney(borr.cobrado)}</div>
+              <div style="font-size:11px;color:#4ade80;">✅ Pagado (${fmtMoney(borr.comision)})</div>
+            </div>
+          </div>` : ''}
+      </div>
+      
+      <div class="modal-actions">
+        <button class="btn ghost" id="btnClose">Cerrar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('btnClose').onclick = close;
+}
+function openChangeMaster(){
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:400px">
+      <h2>Cambiar contraseña maestra</h2>
+      <div class="field"><label>Contraseña actual</label><input id="cm-old" type="password" inputmode="numeric" maxlength="6" style="letter-spacing:6px;text-align:center"></div>
+      <div class="field"><label>Nueva contraseña</label><input id="cm-new" type="password" inputmode="numeric" maxlength="6" style="letter-spacing:6px;text-align:center"></div>
+      <div class="field"><label>Repetir nueva</label><input id="cm-new2" type="password" inputmode="numeric" maxlength="6" style="letter-spacing:6px;text-align:center"></div>
+      <div class="msg" id="cm-msg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="cm-cancel">Cancelar</button>
+        <button class="btn primary" id="cm-ok">Cambiar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const g = id => document.getElementById(id);
+  [g('cm-old'), g('cm-new'), g('cm-new2')].forEach(i => i.addEventListener('input', ()=> i.value = i.value.replace(/\D/g,'').slice(0,6)));
+  g('cm-old').focus();
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  g('cm-cancel').onclick = close;
+  g('cm-ok').onclick = async ()=>{
+    const msg = g('cm-msg');
+    if(!PIN_RE.test(g('cm-new').value)){ msg.className='msg err'; msg.textContent='La nueva debe tener 6 dígitos.'; return; }
+    if(g('cm-new').value !== g('cm-new2').value){ msg.className='msg err'; msg.textContent='La nueva no coincide con la repetición.'; return; }
+    try {
+      const cred = firebase.auth.EmailAuthProvider.credential(ADMIN_EMAIL, g('cm-old').value);
+      await auth.currentUser.reauthenticateWithCredential(cred);
+    } catch(e){ msg.className='msg err'; msg.textContent = traducirErrorAuth(e).message.replace('Contraseña incorrecta.', 'La contraseña actual no es correcta.'); return; }
+    try { await auth.currentUser.updatePassword(g('cm-new').value); }
+    catch(e){ console.error(e); msg.className='msg err'; msg.textContent='No se pudo cambiar la contraseña. Probá de nuevo.'; return; }
+    msg.className='msg ok'; msg.textContent='Contraseña cambiada correctamente.';
+    setTimeout(close, 900);
+  };
+}
+
+/* ============ BACKUP / IMPORTAR ============ */
+function descargarBackup(){
+  const datos = { version: 1, exportado: new Date().toISOString(), db: limpio(state.db), historico: loadHist(), config: loadConfig() };
+  const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `backup-vendedores-${hoyISO()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+  toast('Backup descargado', 'success');
+}
+
+// Acepta el archivo de backup, o los datos crudos de la versión anterior
+function normalizarImport(obj){
+  if(obj && obj.db && typeof obj.db === 'object') return { db: obj.db, historico: obj.historico || null, config: obj.config || null };
+  if(obj && typeof obj === 'object' && Object.keys(obj).length && Object.keys(obj).every(k => CODE_RE.test(k))) return { db: obj, historico: null, config: null };
+  throw new Error('El archivo no tiene el formato esperado.');
+}
+
+function openImport(){
+  const local = (()=>{ try { return localStorage.getItem('abonos_db_v4'); } catch(e){ return null; } })();
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:480px">
+      <h2>📥 Importar datos</h2>
+      <p class="muted" style="margin-bottom:14px">Sube a la nube los datos de la versión anterior. Si un vendedor o cliente ya existe, se actualiza con lo importado. No se borra nada.</p>
+      <div class="field">
+        <label>Archivo de backup (.json)</label>
+        <input id="imp-file" type="file" accept=".json,application/json">
+      </div>
+      ${local ? `<button class="btn ghost full" id="imp-local" style="margin-bottom:10px">Usar los datos guardados en este navegador</button>` : ''}
+      <div class="preview" id="imp-prev" style="display:none"></div>
+      <div class="msg" id="imp-msg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="imp-cancel">Cancelar</button>
+        <button class="btn primary" id="imp-ok" disabled>Importar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('imp-cancel').onclick = close;
+  const prev = document.getElementById('imp-prev');
+  const msg = document.getElementById('imp-msg');
+  const ok = document.getElementById('imp-ok');
+  let datos = null;
+
+  const preparar = (texto)=>{
+    msg.className = 'msg'; datos = null; ok.disabled = true; prev.style.display = 'none';
+    try {
+      datos = normalizarImport(JSON.parse(texto));
+      migrarDB(datos.db);
+      const vend = Object.keys(datos.db).length;
+      let cli = 0, pagos = 0;
+      Object.values(datos.db).forEach(a => (a.clients||[]).forEach(c => { cli++; pagos += (c.historial||[]).length; }));
+      const nuevos = Object.keys(datos.db).filter(k => !state.db[k]).length;
+      prev.style.display = 'block';
+      prev.innerHTML = `Se van a importar <strong>${vend}</strong> vendedor${vend===1?'':'es'} (${nuevos} nuevo${nuevos===1?'':'s'}), <strong>${cli}</strong> cliente${cli===1?'':'s'} y <strong>${pagos}</strong> pago${pagos===1?'':'s'}.`;
+      ok.disabled = false;
+    } catch(e){ msg.className = 'msg err'; msg.textContent = e.message || 'No se pudo leer el archivo.'; }
+  };
+  document.getElementById('imp-file').onchange = e => {
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = () => preparar(r.result);
+    r.readAsText(f);
+  };
+  const btnLocal = document.getElementById('imp-local');
+  if(btnLocal) btnLocal.onclick = ()=> preparar(JSON.stringify({
+    db: JSON.parse(local),
+    historico: (()=>{ try { return JSON.parse(localStorage.getItem('abonos_historico_v1')); } catch(e){ return null; } })(),
+    config: (()=>{ try { return JSON.parse(localStorage.getItem('abonos_config_v1')); } catch(e){ return null; } })()
+  }));
+
+  ok.onclick = async ()=>{
+    if(!datos) return;
+    ok.disabled = true; ok.textContent = 'Importando…';
+    Object.entries(datos.db).forEach(([code, acc]) => {
+      if(!CODE_RE.test(code)) return;
+      const actual = state.db[code];
+      const clientes = (acc.clients || []).map(c => ({ ...c, id: c.id || uid() }));
+      if(!actual){ state.db[code] = { ...acc, clients: clientes, customApps: acc.customApps || [] }; return; }
+      const { clients, ...resto } = acc;
+      Object.assign(actual, resto);
+      clientes.forEach(c => {
+        const i = actual.clients.findIndex(x => x.id === c.id);
+        if(i >= 0) actual.clients[i] = c; else actual.clients.push(c);
+      });
+      // Apps personalizadas: se suman sin repetir
+      const apps = [...(actual.customApps||[])];
+      (acc.customApps||[]).forEach(a => { if(!apps.some(x => x.id === a.id)) apps.push(a); });
+      actual.customApps = apps;
+    });
+    if(datos.historico && datos.historico.porMes){
+      const h = loadHist();
+      Object.entries(datos.historico.porMes).forEach(([ym, r]) => { h.porMes[ym] = r; });
+      saveHist(h);
+    }
+    if(datos.config && datos.config.adminPhone && !loadConfig().adminPhone) saveConfig({ ...loadConfig(), adminPhone: datos.config.adminPhone });
+    try { await saveDB(); } catch(e){}
+    close();
+    renderAdmin();
+    toast('Datos importados a la nube', 'success');
+  };
+}
+
+function openConfig(){
+  const cfg = loadConfig();
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:440px">
+      <h2>⚙️ Configuración del admin</h2>
+      <div class="field">
+        <label>WhatsApp del admin (recibe los envíos)</label>
+        <input id="cfg-phone" placeholder="5491112345678" value="${esc(cfg.adminPhone||'')}">
+        <div class="hint" style="margin-top:6px">Sin "+", sin espacios ni guiones. Formato internacional con código de país. Ejemplo Argentina: <strong>549</strong> + área sin 0 + número.</div>
+      </div>
+      <div class="msg" id="cfg-msg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="cfg-cancel">Cancelar</button>
+        <button class="btn primary" id="cfg-save">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const inp = document.getElementById('cfg-phone');
+  inp.focus();
+  inp.addEventListener('input', ()=> inp.value = inp.value.replace(/\D/g,''));
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('cfg-cancel').onclick = close;
+  document.getElementById('cfg-save').onclick = ()=>{
+    const phone = inp.value.trim();
+    if(phone && phone.length < 10){
+      const m = document.getElementById('cfg-msg'); m.className='msg err';
+      m.textContent='El número parece muy corto. Usá formato internacional (ej: 5491112345678).'; return;
+    }
+    const c = loadConfig();
+    c.adminPhone = phone;
+    saveConfig(c);
+    close();
+    renderAdmin();
+    toast('Configuración guardada', 'success');
+  };
+}
+
+/* ============ DASHBOARD CUENTA ============ */
+function renderApp(){
+  const user = state.db[state.code];
+  user.clients = user.clients || [];
+  user.customApps = user.customApps || [];
+  
+  // Calculamos cuánto le debemos al vendedor (si no estamos en modo admin)
+  const comisionPendiente = !state.isAdmin ? getComisionPendiente(user) : 0;
+
+  document.getElementById('app').innerHTML = `
+    ${state.isAdmin ? `
+      <div class="banner">
+        <span>👑 <strong>Modo admin</strong> · viendo cuenta <strong>${esc(user.nombre)}</strong> (${state.code})</span>
+        <button class="btn ghost sm" id="btnBackAdmin">← Volver al panel</button>
+      </div>` : ''}
+      
+    ${comisionPendiente > 0 ? `
+      <div class="banner" style="background:linear-gradient(90deg, #1e293b, #312e81); border-color:#6366f1;">
+        <span style="font-size:15px; display:flex; align-items:center; gap:10px;">
+          💰 <strong>Tenés una comisión pendiente de cobro:</strong> 
+          <span style="font-size:20px; color:#4ade80; font-weight:bold;">${fmtMoney(comisionPendiente)}</span>
+        </span>
+      </div>
+    ` : ''}
+
+    <header>
+      <div class="brand">
+        <span class="logo">📺</span>
+        <div>
+          <h1 style="font-size:20px">Gestión de Abonos</h1>
+          <span class="muted">Cuenta: <strong>${esc(user.nombre || 'Sin nombre')}</strong> · <span class="code-badge">${state.code}</span></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">${state.isAdmin ? '' : botonCampana()}<button class="btn ghost" id="btnLogout">Salir</button></div>
+    </header>
+    <div class="stats" id="stats"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="🔍 Buscar por nombre, apellido, email, teléfono o código de cliente..." value="${esc(state.search)}">
+      <button class="btn primary" id="btnNew">+ Nuevo cliente</button>
+    </div>
+    <div class="filters">
+      <select id="filterCiudad"></select>
+      <select id="filterEstado">
+        <option value="">Todos los estados</option>
+        <option value="activos">Activos</option>
+        <option value="por-vencer">Por vencer (≤${DIAS_POR_VENCER} días)</option>
+        <option value="vencidos">Vencidos</option>
+        <option value="archivados">Archivados</option>
+      </select>
+      <select id="filterSort">
+        <option value="vencimiento">Ordenar: Vencimiento (próximo primero)</option>
+        <option value="nombre">Ordenar: Nombre A-Z</option>
+        <option value="alta">Ordenar: Alta (más reciente)</option>
+        <option value="importe">Ordenar: Importe (mayor)</option>
+      </select>
+    </div>
+    <div class="action-bar" id="selBar">
+      <span class="count" id="selCount">—</span>
+      <button class="btn ghost sm" id="btnSelAll">☑ Seleccionar visibles</button>
+      <button class="btn ghost sm" id="btnPdf">📄 PDF</button>
+      <button class="btn success sm" id="btnWa">📱 WhatsApp</button>
+    </div>
+    <div id="list"></div>`;
+
+  document.getElementById('btnLogout').onclick = ()=>{
+    if(state.isAdmin){
+      state.code = null;
+      state.selected = new Set();
+      renderAdmin();
+    } else {
+      cerrarSesion();
+    }
+  };
+  const back = document.getElementById('btnBackAdmin');
+  if(back) back.onclick = ()=>{ state.code = null; state.selected = new Set(); renderAdmin(); };
+
+  document.getElementById('btnNew').onclick = ()=> openClientForm(null);
+  activarCampana();
+  document.getElementById('search').oninput = e => { state.search = e.target.value; renderList(); };
+  document.getElementById('filterCiudad').onchange = e => { state.filterCiudad = e.target.value; renderList(); };
+  document.getElementById('filterEstado').onchange = e => { state.filterEstado = e.target.value; renderList(); };
+  document.getElementById('filterSort').onchange   = e => { state.sortBy = e.target.value; renderList(); };
+  document.getElementById('filterEstado').value = state.filterEstado;
+  document.getElementById('filterSort').value = state.sortBy;
+
+  document.getElementById('btnSelAll').onclick = toggleSelectAll;
+  document.getElementById('btnPdf').onclick = ()=> handleExport('pdf');
+  document.getElementById('btnWa').onclick  = ()=> handleExport('wa');
+
+  renderList();
+}
+
+function getSelectedClients(){
+  const user = state.db[state.code];
+  const ids = state.selected.size > 0 ? [...state.selected] : state.lastFilteredIds;
+  return ids.map(id => user.clients.find(c => c.id === id)).filter(Boolean);
+}
+
+function toggleSelectAll(){
+  const user = state.db[state.code];
+  const filteredIds = state.lastFilteredIds;
+  const allSelected = filteredIds.every(id => state.selected.has(id));
+  if(allSelected){
+    filteredIds.forEach(id => state.selected.delete(id));
+  } else {
+    filteredIds.forEach(id => state.selected.add(id));
+  }
+  document.querySelectorAll('.client-select').forEach(cb => {
+    cb.checked = state.selected.has(cb.dataset.id);
+    const card = cb.closest('.client');
+    if(card) card.classList.toggle('selected', cb.checked);
+  });
+  updateSelBar();
+}
+
+function updateSelBar(){
+  const bar = document.getElementById('selBar');
+  if(!bar) return;
+  const count = state.selected.size;
+  const totalFilt = state.lastFilteredIds.length;
+  const countEl = document.getElementById('selCount');
+  const pdfBtn = document.getElementById('btnPdf');
+  const waBtn = document.getElementById('btnWa');
+  if(count > 0){
+    bar.classList.add('has-sel');
+    countEl.textContent = `${count} seleccionado${count===1?'':'s'}`;
+    pdfBtn.textContent = `📄 PDF (${count})`;
+    waBtn.textContent = `📱 WhatsApp (${count})`;
+  } else {
+    bar.classList.remove('has-sel');
+    countEl.textContent = totalFilt === 0 ? 'Sin clientes en la vista' : `${totalFilt} en la vista`;
+    pdfBtn.textContent = `📄 PDF (${totalFilt})`;
+    waBtn.textContent = `📱 WhatsApp (${totalFilt})`;
+  }
+}
+
+function renderList(){
+  const user = state.db[state.code];
+  const hoy = hoyISO();
+  const limitePorVencer = addDias(hoy, DIAS_POR_VENCER);
+  const verArchivados = state.filterEstado === 'archivados';
+  const archivadosList = user.clients.filter(c => c.archivado);
+  // Los clientes archivados no cuentan en las estadísticas ni aparecen en la lista normal
+  const todos = user.clients.filter(c => !c.archivado);
+  const base = verArchivados ? archivadosList : todos;
+
+  // limpiar selección de clientes que ya no están en la vista base
+  state.selected = new Set([...state.selected].filter(id => base.some(c=>c.id===id)));
+
+  const activos   = todos.filter(c => efectivoVenc(c) >= hoy).length;
+  const porVencer = todos.filter(c => { const v=efectivoVenc(c); return v>=hoy && v<=limitePorVencer; }).length;
+  const vencidos  = todos.filter(c => efectivoVenc(c) < hoy).length;
+  const ingresoActivos = todos.filter(c => efectivoVenc(c) >= hoy).reduce((s,c)=> s + Number(c.importe||0), 0);
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><span>Total clientes</span><strong>${todos.length}</strong></div>
+    <div class="stat ok"><span>Activos</span><strong>${activos}</strong></div>
+    <div class="stat warn"><span>Por vencer (≤${DIAS_POR_VENCER}d)</span><strong>${porVencer}</strong></div>
+    <div class="stat ${vencidos?'alerta':''}"><span>Vencidos</span><strong>${vencidos}</strong></div>
+    <div class="stat"><span>Ingreso activo / mes</span><strong>${fmtMoney(ingresoActivos)}</strong></div>`;
+
+  const selEstado = document.getElementById('filterEstado');
+  selEstado.options[1].textContent = `Activos (${activos})`;
+  selEstado.options[2].textContent = `Por vencer ≤${DIAS_POR_VENCER}d (${porVencer})`;
+  selEstado.options[3].textContent = `Vencidos (${vencidos})`;
+  selEstado.options[4].textContent = `Archivados (${archivadosList.length})`;
+
+  const selCiudad = document.getElementById('filterCiudad');
+  const cities = [...new Set(base.map(c => (c.ciudad||'').trim()).filter(Boolean))].sort();
+  if(state.filterCiudad && !cities.includes(state.filterCiudad)) state.filterCiudad = '';
+  selCiudad.innerHTML = '<option value="">Todas las ciudades</option>' +
+    cities.map(ci => `<option value="${esc(ci)}" ${ci===state.filterCiudad?'selected':''}>${esc(ci)}</option>`).join('');
+
+  const q = state.search.trim().toLowerCase();
+  let lista = base.filter(c => {
+    if(q){
+      const hay = `${c.nombre} ${c.apellido} ${c.email||''} ${c.telefono||''} ${c.ciudad||''} ${c.codigoCliente||''}`.toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    if(state.filterCiudad && (c.ciudad||'').trim() !== state.filterCiudad) return false;
+    if(state.filterEstado === 'activos')     return efectivoVenc(c) >= hoy;
+    if(state.filterEstado === 'vencidos')    return efectivoVenc(c) <  hoy;
+    if(state.filterEstado === 'por-vencer'){ const v=efectivoVenc(c); return v>=hoy && v<=limitePorVencer; }
+    return true;
+  });
+
+  if(state.sortBy === 'nombre') lista.sort((a,b)=> `${a.nombre} ${a.apellido}`.localeCompare(`${b.nombre} ${b.apellido}`));
+  else if(state.sortBy === 'alta') lista.sort((a,b)=> (b.fechaAlta||'').localeCompare(a.fechaAlta||''));
+  else if(state.sortBy === 'importe') lista.sort((a,b)=> (b.importe||0) - (a.importe||0));
+  else lista.sort((a,b)=> efectivoVenc(a).localeCompare(efectivoVenc(b)));
+
+  state.lastFilteredIds = lista.map(c => c.id);
+  updateSelBar();
+
+  document.getElementById('list').innerHTML = lista.length
+    ? lista.map(c => clientCard(c, user)).join('')
+    : `<div class="empty">${verArchivados && !q && !state.filterCiudad ? 'No hay clientes archivados.' : (q || state.filterCiudad || state.filterEstado) ? 'No hay clientes que coincidan con el filtro.' : 'No hay clientes todavía.<br>Agregá el primero con el botón “Nuevo cliente”.'}</div>`;
+
+  document.querySelectorAll('[data-action]').forEach(el=>{
+    el.onclick = ()=>{
+      const {action, id} = el.dataset;
+      if(action==='edit')      openClientForm(id);
+      if(action==='renew')     openRenewForm(id);
+      if(action==='delete')    deleteClient(id);
+      if(action==='restore')   restaurarCliente(id);
+      if(action==='purge')     borrarDefinitivo(id);
+      if(action==='history')   openHistory(id);
+      if(action==='pdf')       pdfUnCliente(id);
+      if(action==='wa-code')   enviarCodigoCliente(id);
+      if(action==='copy-code') copiarCodigoCliente(id);
+    };
+  });
+
+  document.querySelectorAll('.client-select').forEach(cb=>{
+    cb.addEventListener('change', e=>{
+      const id = e.target.dataset.id;
+      if(e.target.checked) state.selected.add(id);
+      else state.selected.delete(id);
+      const card = cb.closest('.client');
+      if(card) card.classList.toggle('selected', e.target.checked);
+      updateSelBar();
+    });
+  });
+}
+
+function estadoVencimiento(c){
+  if(c.archivado) return {cls:'bad', txt:`Archivado${c.fechaArchivo ? ' el '+fmtFecha(c.fechaArchivo) : ''}`};
+  const v = c.vencimiento;
+  if(!v) return {cls:'bad', txt:'Sin vencimiento'};
+  const dias = diasHasta(v);
+  if(dias < 0)  return {cls:'bad',  txt:`Vencido hace ${-dias} día${-dias===1?'':'s'}`};
+  if(dias === 0) return {cls:'warn', txt:'Vence hoy'};
+  if(dias <= DIAS_POR_VENCER) return {cls:'warn', txt:`Vence en ${dias} día${dias===1?'':'s'}`};
+  return {cls:'ok', txt:'Al día'};
+}
+
+function clientCard(c, user){
+  const est = estadoVencimiento(c);
+  const contacto = [
+    c.email ? '✉️ '+esc(c.email) : '',
+    c.telefono ? '📞 '+esc(c.telefono) : '',
+    c.ciudad ? '📍 '+esc(c.ciudad) : ''
+  ].filter(Boolean).join(' · ');
+  const desde = c.periodoDesde || c.fechaAlta;
+  const isSel = state.selected.has(c.id);
+  return `
+    <div class="client ${isSel?'selected':''}">
+      <div class="client-head">
+        <div class="client-main">
+          <input type="checkbox" class="client-select" data-id="${c.id}" ${isSel?'checked':''} title="Seleccionar para exportar">
+          <div>
+            <div class="client-name">${esc(c.nombre)} ${esc(c.apellido)}</div>
+            ${contacto ? `<div class="client-contact">${contacto}</div>` : ''}
+            ${c.codigoCliente ? `<div class="client-contact">🔑 Código cliente: <strong>${esc(c.codigoCliente)}</strong></div>` : ''}
+            <div class="client-contact">📅 Alta: <strong>${fmtFecha(c.fechaAlta)}</strong></div>
+            <div class="client-contact">🔄 Período actual: <strong>${fmtFecha(desde)}</strong> → <strong>${fmtFecha(c.vencimiento)}</strong></div>
+          </div>
+        </div>
+        <div class="client-meta">
+          <div class="importe">${fmtMoney(c.importe)}<span style="font-size:12px;color:#94a3b8">/mes</span></div>
+          <div style="margin-top:4px">Vence: <strong>${fmtFecha(c.vencimiento)}</strong></div>
+          <div style="margin-top:6px"><span class="status ${est.cls}">${est.txt}</span></div>
+        </div>
+      </div>
+      <div class="badges">
+        ${(c.apps||[]).map(a => `<span class="badge ${a.startsWith('c_')?'custom':''}">${esc(nombreApp(user,a))}</span>`).join('') || '<span class="muted">Sin aplicaciones</span>'}
+      </div>
+      ${c.archivado ? `
+      <div class="actions">
+        <button class="btn success sm" data-action="restore" data-id="${c.id}">↩️ Restaurar</button>
+        <button class="btn ghost sm" data-action="history" data-id="${c.id}">🧾 Historial (${(c.historial||[]).length})</button>
+        <button class="btn danger sm" data-action="purge" data-id="${c.id}" title="Se puede borrar cuando no tenga comisión pendiente">🗑️ Borrar</button>
+      </div>` : `
+      <div class="actions">
+        <button class="btn success sm" data-action="renew" data-id="${c.id}">🔄 Renovar ${DIAS_ABONO}d</button>
+        <button class="btn ghost sm" data-action="edit" data-id="${c.id}">✏️ Editar</button>
+        <button class="btn ghost sm" data-action="history" data-id="${c.id}">🧾 Historial (${(c.historial||[]).length})</button>
+        <button class="btn ghost sm" data-action="pdf" data-id="${c.id}" title="Descargar PDF de este cliente">📄</button>
+        ${c.codigoCliente && c.telefono ? `<button class="btn ghost sm" data-action="wa-code" data-id="${c.id}" title="Enviar código por WhatsApp al cliente">📱</button>` : ''}
+        ${c.codigoCliente ? `<button class="btn ghost sm" data-action="copy-code" data-id="${c.id}" title="Copiar código">📋</button>` : ''}
+        <button class="btn danger sm" data-action="delete" data-id="${c.id}" title="Borrar cliente">🗑️</button>
+      </div>`}
+    </div>`;
+}
+
+/* ============ EXPORTAR PDF / WHATSAPP ============ */
+function handleExport(kind){
+  const user = state.db[state.code];
+  const clientes = getSelectedClients();
+  if(clientes.length === 0){
+    toast('No hay clientes para exportar.', 'error');
+    return;
+  }
+  if(kind === 'pdf') generarPDF(clientes, user);
+  if(kind === 'wa')  enviarListadoWA(clientes, user);
+}
+
+function pdfUnCliente(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  if(!c) return;
+  generarPDF([c], user, `cliente-${c.nombre}-${c.apellido}.pdf`);
+}
+
+function generarPDF(clientes, user, filename){
+  if(!window.jspdf || !window.jspdf.jsPDF){
+    toast('No se pudo cargar el generador de PDF. Revisá tu conexión.', 'error');
+    return;
+  }
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit:'mm', format:'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const hoy = hoyISO();
+
+    // Header
+    doc.setFillColor(99,102,241);
+    doc.rect(0,0,pageW,24,'F');
+    doc.setTextColor(255,255,255);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(16);
+    doc.text('Listado de Clientes', 14, 12);
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(9);
+    doc.text(`${user.nombre||''} (${state.code})  ·  ${fmtFecha(hoy)}  ·  ${clientes.length} cliente${clientes.length===1?'':'s'}`, 14, 19);
+
+    let y = 32;
+    doc.setTextColor(30,41,59);
+
+    clientes.forEach((c, i) => {
+      const needed = 40;
+      if(y > pageH - needed){
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(12);
+      doc.text(`${i+1}. ${c.nombre} ${c.apellido}`, 14, y);
+      y += 6;
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71,85,105);
+
+      const lineas = [];
+      if(c.email) lineas.push(`Email: ${c.email}`);
+      if(c.telefono) lineas.push(`Tel: ${c.telefono}`);
+      if(c.ciudad) lineas.push(`Ciudad: ${c.ciudad}`);
+      if(c.codigoCliente) lineas.push(`Código cliente: ${c.codigoCliente}`);
+      const apps = (c.apps||[]).map(a=>nombreApp(user,a)).join(', ') || 'Sin apps';
+      lineas.push(`Apps: ${apps}`);
+
+      lineas.forEach(l => {
+        if(y > pageH - 15){ doc.addPage(); y = 20; }
+        doc.text(l, 18, y); y += 4.5;
+      });
+
+      const estado = c.vencimiento && c.vencimiento < hoy ? 'VENCIDO' : 'Activo';
+      if(y > pageH - 15){ doc.addPage(); y = 20; }
+      doc.text(`Importe: ${fmtMoney(c.importe)}/mes · Alta: ${fmtFecha(c.fechaAlta)} · Vence: ${fmtFecha(c.vencimiento)} · ${estado}`, 18, y);
+      y += 6;
+      if(y > pageH - 15){ doc.addPage(); y = 20; }
+      doc.setDrawColor(226,232,240);
+      doc.line(14, y, pageW-14, y);
+      y += 5;
+      doc.setTextColor(30,41,59);
+    });
+
+    if(y > pageH - 20){ doc.addPage(); y = 20; }
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(10);
+    doc.setTextColor(30,41,59);
+    doc.text(`Total: ${clientes.length} cliente${clientes.length===1?'':'s'}`, 14, y+2);
+
+    const fname = filename || `clientes-${state.code}-${hoy}.pdf`;
+    doc.save(fname);
+    toast('PDF descargado', 'success');
+  } catch(e){
+    console.error(e);
+    toast('Error al generar PDF. Probá de nuevo.', 'error');
+  }
+}
+
+function enviarListadoWA(clientes, user){
+  const cfg = loadConfig();
+  if(!cfg.adminPhone){
+    toast('El admin no configuró su WhatsApp. Pedile que lo haga en "⚙️ Configuración".', 'error');
+    return;
+  }
+  const lines = [];
+  lines.push('*LISTADO DE CLIENTES*');
+  lines.push(`📺 ${user.nombre||''} (${state.code})`);
+  lines.push(`📅 ${fmtFecha(hoyISO())}`);
+  lines.push(`👥 ${clientes.length} cliente${clientes.length===1?'':'s'}`);
+  clientes.forEach((c, i) => {
+    lines.push('');
+    lines.push('━━━━━━━━━━━━━━');
+    lines.push(`*${i+1}. ${c.nombre} ${c.apellido}*`);
+    if(c.telefono) lines.push(`📞 ${c.telefono}`);
+    if(c.ciudad) lines.push(`📍 ${c.ciudad}`);
+    if(c.codigoCliente) lines.push(`🔑 ${c.codigoCliente}`);
+    lines.push(`💰 ${fmtMoney(c.importe)}/mes`);
+    lines.push(`📅 Vence: ${fmtFecha(c.vencimiento)}`);
+    const apps = (c.apps||[]).map(a=>nombreApp(user,a)).join(', ');
+    if(apps) lines.push(`📱 ${apps}`);
+  });
+  const text = lines.join('\n');
+  const phone = cfg.adminPhone.replace(/\D/g,'');
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  window.open(url, '_blank');
+  toast('Abriendo WhatsApp…', 'success');
+}
+
+function enviarCodigoCliente(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  if(!c) return;
+  if(!c.codigoCliente){ toast('Este cliente no tiene código asignado.', 'error'); return; }
+  if(!c.telefono){ toast('Este cliente no tiene teléfono cargado.', 'error'); return; }
+  const phone = c.telefono.replace(/\D/g,'');
+  const msg = `Hola ${c.nombre}! 👋\n\nTu código de cliente es: *${c.codigoCliente}*\n\nGuardalo para futuros contactos.`;
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+async function copiarCodigoCliente(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  if(!c || !c.codigoCliente) return;
+  try {
+    await navigator.clipboard.writeText(c.codigoCliente);
+    toast('Código copiado al portapapeles', 'success');
+  } catch(e){
+    prompt('Copiá el código:', c.codigoCliente);
+  }
+}
+
+/* ============ FORM CLIENTE ============ */
+function openClientForm(id){
+  const user = state.db[state.code];
+  const c = id ? user.clients.find(x=>x.id===id) : null;
+  const allApps = [...BASE_APPS, ...user.customApps];
+  const altaInicial = c?.fechaAlta || hoyISO();
+  const vencInicial = c?.vencimiento || addDias(altaInicial, DIAS_ABONO);
+  const canEditCode = state.isAdmin || state.masterUnlocked;
+
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal">
+      <h2>${c ? 'Editar cliente' : 'Nuevo cliente'}</h2>
+      <div class="row">
+        <div class="field"><label>Nombre *</label><input id="f-nombre" value="${esc(c?.nombre||'')}"></div>
+        <div class="field"><label>Apellido *</label><input id="f-apellido" value="${esc(c?.apellido||'')}"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Email</label><input id="f-email" type="email" value="${esc(c?.email||'')}"></div>
+        <div class="field"><label>Teléfono</label><input id="f-telefono" value="${esc(c?.telefono||'')}" placeholder="Formato internacional para WhatsApp"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Ciudad</label><input id="f-ciudad" value="${esc(c?.ciudad||'')}" placeholder="Ej: Rosario"></div>
+        <div class="field">
+          <label>Código de cliente 🔒</label>
+          <div class="input-with-btn">
+            <input id="f-codcli" value="${esc(c?.codigoCliente||'')}" placeholder="${canEditCode?'Escribí el código':'Bloqueado'}" ${canEditCode?'':'readonly'}>
+            ${canEditCode ? '' : '<button type="button" class="btn ghost" id="btnUnlock" title="Desbloquear">🔒</button>'}
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Aplicaciones contratadas</label>
+        <div class="apps-list" id="apps-list">
+          ${allApps.map(a=>`
+            <label class="app-check">
+              <input type="checkbox" value="${a.id}" ${(c?.apps||[]).includes(a.id)?'checked':''}>
+              <span>${esc(a.nombre)}</span>
+            </label>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px">
+          <input id="f-newapp" placeholder="Otra app (ej: Netflix, Disney+)" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;outline:none">
+          <button class="btn ghost" id="btnAddApp" type="button">+ Agregar</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Importe mensual *</label><input id="f-importe" type="number" min="0" step="1" value="${c?.importe ?? ''}"></div>
+        <div class="field"><label>Fecha de alta *</label><input id="f-alta" type="date" value="${altaInicial}"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Vencimiento *</label><input id="f-venc" type="date" value="${vencInicial}"></div>
+      </div>
+      <div class="preview" id="preview"></div>
+      <div class="msg" id="form-msg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btnCancel">Cancelar</button>
+        <button class="btn primary" id="btnSave">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('btnCancel').onclick = close;
+
+  const codcliInput = document.getElementById('f-codcli');
+  const btnUnlock = document.getElementById('btnUnlock');
+  if(btnUnlock){
+    btnUnlock.onclick = ()=>{
+      askMasterPin(()=>{
+        codcliInput.readOnly = false;
+        codcliInput.placeholder = 'Escribí el código';
+        codcliInput.focus();
+        btnUnlock.remove();
+      });
+    };
+  }
+
+  const altaInp = document.getElementById('f-alta');
+  const vencInp = document.getElementById('f-venc');
+  let vencManual = !!c;
+  const actualizarPreview = ()=>{
+    const a = altaInp.value || '—';
+    const v = vencInp.value || '—';
+    document.getElementById('preview').innerHTML =
+      `📅 <strong>Alta:</strong> ${a==='—'?'—':fmtFecha(a)} &nbsp;·&nbsp; 🗓️ <strong>Vence:</strong> ${v==='—'?'—':fmtFecha(v)}`;
+  };
+  altaInp.addEventListener('change', ()=>{
+    if(!vencManual && altaInp.value) vencInp.value = addDias(altaInp.value, DIAS_ABONO);
+    actualizarPreview();
+  });
+  vencInp.addEventListener('input', ()=>{ vencManual = true; actualizarPreview(); });
+  actualizarPreview();
+
+  document.getElementById('btnAddApp').onclick = ()=>{
+    const inp = document.getElementById('f-newapp');
+    const nombre = inp.value.trim();
+    if(!nombre) return;
+    const existe = [...BASE_APPS, ...user.customApps].some(a => a.nombre.toLowerCase()===nombre.toLowerCase());
+    if(existe){ inp.value=''; return; }
+    const nueva = { id:'c_'+uid(), nombre };
+    user.customApps.push(nueva);
+    saveDB();
+    const label = document.createElement('label');
+    label.className = 'app-check';
+    label.innerHTML = `<input type="checkbox" value="${nueva.id}" checked><span>${esc(nueva.nombre)}</span>`;
+    document.getElementById('apps-list').appendChild(label);
+    inp.value = '';
+  };
+
+  document.getElementById('btnSave').onclick = ()=>{
+    const nombre   = document.getElementById('f-nombre').value.trim();
+    const apellido = document.getElementById('f-apellido').value.trim();
+    const importe  = Number(document.getElementById('f-importe').value);
+    const alta     = altaInp.value;
+    const venc     = vencInp.value;
+    const msg = document.getElementById('form-msg');
+    if(!nombre || !apellido){ msg.className='msg err'; msg.textContent='Nombre y apellido son obligatorios.'; return; }
+    if(!importe || importe<=0){ msg.className='msg err'; msg.textContent='Ingresá un importe válido.'; return; }
+    if(!alta){ msg.className='msg err'; msg.textContent='La fecha de alta es obligatoria.'; return; }
+    if(!venc){ msg.className='msg err'; msg.textContent='La fecha de vencimiento es obligatoria.'; return; }
+    if(venc < alta){ msg.className='msg err'; msg.textContent='El vencimiento no puede ser anterior al alta.'; return; }
+
+    const apps = [...document.querySelectorAll('#apps-list input:checked')].map(i=>i.value);
+    const datos = {
+      nombre, apellido,
+      email: document.getElementById('f-email').value.trim(),
+      telefono: document.getElementById('f-telefono').value.trim(),
+      ciudad: document.getElementById('f-ciudad').value.trim(),
+      codigoCliente: codcliInput.value.trim(),
+      apps, importe
+    };
+
+    if(c){
+      Object.assign(c, datos);
+      c.fechaAlta = alta;
+      c.vencimiento = venc;
+      avisar('edicion', `${state.isAdmin ? 'El admin editó' : `${user.nombre} editó`} los datos de ${nombreCliente(c)}.`, { clienteId: c.id });
+    } else {
+      const nuevoId = uid();
+      avisar('alta', `${state.isAdmin ? 'El admin agregó' : `${user.nombre} agregó`} un cliente nuevo: ${nombre} ${apellido} (${fmtMoney(importe)}/mes).`, { clienteId: nuevoId });
+      user.clients.push({
+        id: nuevoId, ...datos,
+        fechaAlta: alta,
+        periodoDesde: alta,
+        vencimiento: venc,
+        historial: [{ fecha: hoyISO(), importe, apps:[...apps], nota:'Alta', desde: alta, hasta: venc, meses: 1, comision: calcularComision(user, importe, 1) }]
+      });
+    }
+    saveDB(); close(); renderList();
+  };
+}
+
+/* ============ MODAL MASTER (para desbloquear campos) ============ */
+function askMasterPin(onSuccess){
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:360px">
+      <h2>🔐 Contraseña requerida</h2>
+      <p class="muted" style="margin-bottom:14px">Ingresá tu contraseña maestra de 6 dígitos para editar el código de cliente.</p>
+      <div class="field">
+        <input id="pinModalInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••••"
+               style="font-size:22px;letter-spacing:8px;text-align:center">
+      </div>
+      <div class="msg" id="pinModalMsg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="pinCancel">Cancelar</button>
+        <button class="btn primary" id="pinOk">Desbloquear</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const inp = document.getElementById('pinModalInput');
+  inp.focus();
+  inp.addEventListener('input', ()=> inp.value = inp.value.replace(/\D/g,'').slice(0,6));
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('pinCancel').onclick = close;
+  const submit = async ()=>{
+    const m = document.getElementById('pinModalMsg');
+    try {
+      const app = await verificarPinAdmin(inp.value);
+      app.auth().signOut().catch(()=>{});
+    } catch(e){
+      m.className = 'msg err';
+      m.textContent = e.message;
+      inp.value = '';
+      inp.focus();
+      return;
+    }
+    close();
+    state.masterUnlocked = true;
+    onSuccess();
+  };
+  document.getElementById('pinOk').onclick = submit;
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); });
+}
+
+/* ============ RENOVAR ============ */
+function calcRenovacion(c, meses, dias){
+  // Calcula el nuevo período según el modo elegido.
+  // Base = vencimiento actual si sigue vigente, o hoy si ya venció.
+  const hoy = hoyISO();
+  const venc = c.vencimiento;
+  const desde = (venc && venc >= hoy) ? venc : hoy;
+  let hasta = desde;
+
+  if (meses && meses > 0) {
+    // Suma meses calendario (respetando fin de mes)
+    const [y, m, d] = desde.split('-').map(Number);
+    const dt = new Date(y, m - 1 + meses, d);
+    // Si el mes destino tiene menos días que el día pedido, ajusta al último día del mes
+    if (dt.getDate() < d) dt.setDate(0);
+    hasta = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+  } else if (dias && dias > 0) {
+    hasta = addDias(desde, dias);
+  }
+
+  return { desde, hasta };
+}
+
+function openRenewForm(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  const hoy = hoyISO();
+  const esActivo = c.vencimiento && c.vencimiento >= hoy;
+  
+  let tarifaMensual = Number(c.importe) || 0;
+
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal">
+      <h2>Renovar abono</h2>
+      <p class="muted" style="margin-bottom:6px">${esc(c.nombre)} ${esc(c.apellido)}</p>
+      <p class="muted" style="margin-bottom:16px">${esActivo ? `✅ Activo del ${fmtFecha(c.periodoDesde||c.fechaAlta)} al ${fmtFecha(c.vencimiento)}` : `⚠️ Vencido el ${fmtFecha(c.vencimiento)}`}</p>
+
+      <div class="field">
+        <label>Período de renovación</label>
+        <div class="apps-list" id="r-perList" style="grid-template-columns:repeat(3,1fr)">
+          <button type="button" class="btn ghost r-per" data-meses="1">1 mes</button>
+          <button type="button" class="btn ghost r-per" data-meses="2">2 meses</button>
+          <button type="button" class="btn ghost r-per" data-meses="3">3 meses</button>
+          <button type="button" class="btn ghost r-per" data-meses="6">6 meses</button>
+          <button type="button" class="btn ghost r-per" data-meses="12">12 meses</button>
+          <button type="button" class="btn ghost r-per" data-meses="custom">Personalizado</button>
+        </div>
+      </div>
+
+      <div id="r-personalizado" style="display:none">
+        <div class="field">
+          <label>¿Cuántos meses? *</label>
+          <input id="r-meses-custom" type="number" min="1" step="1" placeholder="Ej: 4" value="4">
+          <div class="hint" style="margin-top:6px">Solo se permiten meses completos.</div>
+        </div>
+      </div>
+
+      <div class="preview" id="r-preview"></div>
+
+      <div class="row">
+        <div class="field">
+          <label>Tarifa mensual *</label>
+          <input id="r-tarifa" type="number" min="0" step="1" value="${tarifaMensual}">
+        </div>
+        <div class="field">
+          <label>Total a cobrar *</label>
+          <input id="r-total" type="number" min="0" step="1" value="${tarifaMensual}">
+        </div>
+      </div>
+      <div class="hint" id="r-importe-hint" style="margin-top:-8px;margin-bottom:14px"></div>
+
+      <div class="field"><label>Nuevo vencimiento (editable)</label><input id="r-venc" type="date"></div>
+
+      <div class="msg" id="r-msg"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btnCancel">Cancelar</button>
+        <button class="btn success" id="btnOk">Confirmar renovación</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('btnCancel').onclick = close;
+
+  let modo = { meses: 1 };
+  let vencManual = false;
+  let totalManual = false;
+
+  const preview     = document.getElementById('r-preview');
+  const vencInp     = document.getElementById('r-venc');
+  const tarifaInp   = document.getElementById('r-tarifa');
+  const totalInp    = document.getElementById('r-total');
+  const hintEl      = document.getElementById('r-importe-hint');
+  const mesesInp    = document.getElementById('r-meses-custom');
+  const msgEl       = document.getElementById('r-msg');
+  const personalizadoDiv = document.getElementById('r-personalizado');
+
+  function actualizarTodo(){
+    if(modo.meses <= 0) return;
+
+    const [y, m, d] = (esActivo ? c.vencimiento : hoy).split('-').map(Number);
+    const dt = new Date(y, m - 1 + modo.meses, d);
+    if (dt.getDate() < d) dt.setDate(0);
+    const hastaSugerido = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+
+    if(!vencManual) vencInp.value = hastaSugerido;
+    const vencFinal = vencInp.value || hastaSugerido;
+    const baseTxt = esActivo ? 'el vencimiento actual' : 'hoy';
+
+    preview.innerHTML = `
+      🔄 <strong>Nuevo período:</strong> ${fmtFecha(esActivo ? c.vencimiento : hoy)} → ${fmtFecha(vencFinal)}
+      <br><span style="font-size:11.5px;color:#64748b">${modo.meses} mes${modo.meses===1?'':'es'} desde ${baseTxt}</span>`;
+
+    tarifaMensual = Number(tarifaInp.value) || 0;
+    const totalSugerido = tarifaMensual * modo.meses;
+
+    if(!totalManual){
+      totalInp.value = totalSugerido || '';
+    }
+
+    hintEl.innerHTML = `Sugerido: ${modo.meses} × ${fmtMoney(tarifaMensual)} = <strong>${fmtMoney(totalSugerido)}</strong>`;
+  }
+
+  document.querySelectorAll('.r-per').forEach(btn=>{
+    btn.onclick = ()=>{
+      const val = btn.dataset.meses;
+      document.querySelectorAll('.r-per').forEach(b=>{ b.classList.remove('primary'); b.classList.add('ghost'); });
+      btn.classList.remove('ghost');
+      btn.classList.add('primary');
+
+      totalManual = false;
+      vencManual = false;
+
+      if(val === 'custom'){
+        personalizadoDiv.style.display = 'block';
+        modo = { meses: Number(mesesInp.value) || 1 };
+        actualizarTodo();
+      } else {
+        personalizadoDiv.style.display = 'none';
+        modo = { meses: Number(val) };
+        actualizarTodo();
+      }
+    };
+  });
+
+  mesesInp.addEventListener('input', ()=>{
+    let v = Number(mesesInp.value);
+    if(v < 1 || isNaN(v)) v = 1;
+    v = Math.floor(v);
+    modo = { meses: v };
+    totalManual = false;
+    vencManual = false;
+    actualizarTodo();
+  });
+
+  vencInp.addEventListener('input', ()=>{ vencManual = true; actualizarTodo(); });
+  tarifaInp.addEventListener('input', ()=>{ totalManual = false; actualizarTodo(); });
+  totalInp.addEventListener('input', ()=>{ totalManual = true; });
+
+  const primerBtn = document.querySelector('.r-per[data-meses="1"]');
+  if(primerBtn){ primerBtn.classList.remove('ghost'); primerBtn.classList.add('primary'); }
+  actualizarTodo();
+
+  document.getElementById('btnOk').onclick = ()=>{
+    const totalCobrado = Number(totalInp.value) || 0;
+    const nuevaTarifa  = Number(tarifaInp.value) || 0;
+    const vencFinal    = vencInp.value;
+    msgEl.className = 'msg';
+
+    if(!modo.meses || modo.meses < 1){ msgEl.className='msg err'; msgEl.textContent='Ingresá una cantidad de meses válida (1 o más).'; return; }
+    if(!vencFinal){ msgEl.className='msg err'; msgEl.textContent='Falta la fecha de vencimiento.'; return; }
+    if(vencFinal < hoy){ msgEl.className='msg err'; msgEl.textContent='El nuevo vencimiento no puede ser anterior a hoy.'; return; }
+    if(nuevaTarifa <= 0){ msgEl.className='msg err'; msgEl.textContent='Ingresá una tarifa mensual válida.'; return; }
+    if(!totalCobrado || totalCobrado < 0){ msgEl.className='msg err'; msgEl.textContent='Ingresá un total a cobrar válido.'; return; }
+
+    const desde = (esActivo ? c.vencimiento : hoy);
+
+    c.importe = nuevaTarifa; 
+    c.periodoDesde = desde;
+    c.vencimiento = vencFinal;
+    c.historial = c.historial || [];
+
+    const nota = `Renovación (${modo.meses} mes${modo.meses===1?'':'es'})`;
+
+    c.historial.push({ 
+      fecha: hoyISO(), 
+      importe: totalCobrado, 
+      apps: [...(c.apps||[])], 
+      nota, 
+      desde, 
+      hasta: vencFinal,
+      meses: modo.meses,
+      comision: calcularComision(user, totalCobrado, modo.meses)
+    });
+    avisar('renovacion', `${state.isAdmin ? 'El admin renovó' : `${user.nombre} renovó`} a ${nombreCliente(c)} por ${modo.meses} mes${modo.meses===1?'':'es'} (${fmtMoney(totalCobrado)}), vence el ${fmtFecha(vencFinal)}.`, { clienteId: c.id });
+    
+    saveDB(); close(); renderList();
+  };
+}
+
+/* ============ HISTORIAL ============ */
+function openHistory(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  const hist = [...(c.historial||[])].reverse();
+
+  const modal = document.createElement('div');
+  modal.className = 'overlay';
+  modal.innerHTML = `
+    <div class="modal">
+      <h2>Historial de pagos</h2>
+      <p class="muted" style="margin-bottom:14px">${esc(c.nombre)} ${esc(c.apellido)}</p>
+      <div class="history">
+        ${hist.length ? hist.map(h=>`
+          <div>
+            <div>
+              <span>${fmtFecha(h.fecha)}${h.nota ? ' · '+esc(h.nota) : ''}</span>
+              ${h.desde && h.hasta ? `<span class="h-period">Período: ${fmtFecha(h.desde)} → ${fmtFecha(h.hasta)}</span>`:''}
+            </div>
+            <strong style="color:#4ade80">${fmtMoney(h.importe)}</strong>
+          </div>`).join('') : '<p class="muted">Sin registros.</p>'}
+      </div>
+      <div class="modal-actions"><button class="btn ghost" id="btnClose">Cerrar</button></div>
+    </div>`;
+  document.body.appendChild(modal);
+  const close = ()=> modal.remove();
+  modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+  document.getElementById('btnClose').onclick = close;
+}
+
+/* ============ BORRAR / ARCHIVAR / RESTAURAR CLIENTE ============ */
+function comisionPendienteCliente(acc, c){
+  return (c.historial||[]).filter(h=>!h.comisionPagada).reduce((s,h)=> s + comisionDe(acc, h), 0);
+}
+// Sin comisión pendiente: se borra y sus pagos pasan al resumen histórico del vendedor.
+// Con comisión pendiente: se archiva, y se puede borrar después de liquidar.
+function deleteClient(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  if(!c) return;
+  const pend = comisionPendienteCliente(user, c);
+  if(pend > 0){
+    if(!confirm(`Todavía no le pagaste al vendedor la comisión de ${fmtMoney(pend)} por los pagos de ${c.nombre} ${c.apellido}, así que no se puede borrar.\n\n¿Archivarlo? Deja de aparecer en la lista y, cuando le pagues la comisión al vendedor, lo podés borrar desde el filtro "Archivados".`)) return;
+    c.archivado = true;
+    c.fechaArchivo = hoyISO();
+    state.selected.delete(id);
+    avisar('archivo', `${state.isAdmin ? 'El admin archivó' : `${user.nombre} archivó`} a ${nombreCliente(c)}.`, { clienteId: c.id });
+    saveDB(); renderList();
+    toast('Cliente archivado', 'success');
+    return;
+  }
+  if(!confirm(`¿Borrar a ${c.nombre} ${c.apellido}?${avisoVencido(c)}\n\nLo que te pagó queda sumado en los totales históricos, pero el cliente y su historial detallado se borran.\nEsta acción no se puede deshacer.`)) return;
+  borrarClienteConResumen(user, c);
+  toast('Cliente borrado', 'success');
+}
+
+// El sistema no registra deudas de clientes: si está vencido, solo se avisa
+function avisoVencido(c){
+  if(c.vencimiento && c.vencimiento < hoyISO())
+    return `\n\n⚠️ Su abono está vencido desde el ${fmtFecha(c.vencimiento)}. Si te debe algo, cobralo y registralo con "Renovar" antes de borrarlo.`;
+  return '';
+}
+
+function borrarClienteConResumen(acc, c){
+  avisar('borrado', `${state.isAdmin ? 'El admin borró' : `${acc.nombre} borró`} a ${nombreCliente(c)}.`, { clienteId: c.id });
+  acc.resumenBorrados = acc.resumenBorrados || {porMes:{}};
+  resumirPagos(acc.resumenBorrados, acc, c.historial);
+  acc.clients = acc.clients.filter(x=>x.id!==c.id);
+  state.selected.delete(c.id);
+  saveDB(); renderList();
+}
+
+function restaurarCliente(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  if(!c) return;
+  delete c.archivado;
+  delete c.fechaArchivo;
+  state.selected.delete(id);
+  avisar('restaurado', `${state.isAdmin ? 'El admin restauró' : `${user.nombre} restauró`} a ${nombreCliente(c)}.`, { clienteId: c.id });
+  saveDB(); renderList();
+  toast('Cliente restaurado', 'success');
+}
+
+// Desde Archivados: se puede borrar una vez liquidada la comisión
+function borrarDefinitivo(id){
+  const user = state.db[state.code];
+  const c = user.clients.find(x=>x.id===id);
+  if(!c) return;
+  const pend = comisionPendienteCliente(user, c);
+  if(pend > 0){ toast(`Todavía le debés al vendedor ${fmtMoney(pend)} de comisión por este cliente. Pagásela primero.`, 'error'); return; }
+  if(!confirm(`¿Borrar a ${c.nombre} ${c.apellido}?${avisoVencido(c)}\n\nLo que te pagó queda sumado en los totales históricos.\nEsta acción no se puede deshacer.`)) return;
+  borrarClienteConResumen(user, c);
+  toast('Cliente borrado', 'success');
+}
+
+/* ============ BORRAR VENDEDOR ============ */
+// Solo sin comisión pendiente. Sus pagos (y los de sus clientes ya borrados) pasan al resumen general.
+function borrarVendedor(code){
+  const acc = state.db[code];
+  if(!acc) return;
+  const pend = getComisionPendiente(acc);
+  if(pend > 0){ toast(`Todavía le debés a ${acc.nombre} ${fmtMoney(pend)} de comisión. Pagásela antes de borrarlo.`, 'error'); return; }
+  const n = (acc.clients||[]).length;
+  if(!confirm(`¿Borrar la cuenta "${acc.nombre}" (${code}) y sus ${n} cliente${n===1?'':'s'}?\n\nLo que cobraste por sus clientes y las comisiones que le pagaste quedan sumados en los totales históricos generales.\nEsta acción no se puede deshacer.`)) return;
+  const hist = loadHist();
+  (acc.clients||[]).forEach(c => resumirPagos(hist, acc, c.historial));
+  Object.entries((acc.resumenBorrados && acc.resumenBorrados.porMes) || {}).forEach(([ym, r]) =>
+    sumarAlResumen(hist, ym, r.cobrado, r.cuotas, r.ops, r.comision));
+  saveHist(hist);
+  delete state.db[code];
+  saveDB();
+  renderAdmin();
+  toast('Vendedor borrado', 'success');
+}
+
+/* ============ INIT ============ */
+(async ()=>{
+  if(!USAR_EMULADOR && firebaseConfig.apiKey === 'PEGAR'){
+    document.getElementById('app').innerHTML = `<div class="login-wrap"><div class="login"><h1>⚙️ Falta configurar</h1><p class="muted">Pegá la configuración de Firebase (firebaseConfig) al principio del código.</p></div></div>`;
+    return;
+  }
+  pantallaCargando('Conectando…');
+  try {
+    await new Promise(r => { const off = auth.onAuthStateChanged(() => { off(); r(); }); });
+    await asegurarAnonimo();   // la sesión de admin no queda abierta: se pide la contraseña cada vez
+    renderLogin();
+  } catch(e){
+    console.error(e);
+    document.getElementById('app').innerHTML = `<div class="login-wrap"><div class="login"><h1>📡 Sin conexión</h1><p class="muted">No se pudo conectar con el servidor. Revisá tu internet y recargá la página.</p><button class="btn primary full" onclick="location.reload()">Reintentar</button></div></div>`;
+  }
+})();
+</script>
+</body>
+</html>
